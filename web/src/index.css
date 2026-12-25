@@ -1,0 +1,90 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  body { @apply bg-bg text-ink-primary font-sans text-sm; }
+  * { @apply box-border; }
+  :focus-visible { @apply outline-none ring-2 ring-primary/25 ring-offset-1 ring-offset-bg; }
+}
+
+@layer components {
+  /* ---- Buttons ---- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md font-medium
+           transition-colors duration-150 whitespace-nowrap select-none
+           disabled:opacity-50 disabled:cursor-not-allowed;
+    height: 34px;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    font-size: 0.8125rem;
+  }
+  .btn-sm { height: 30px; padding-left: 0.625rem; padding-right: 0.625rem; font-size: 0.75rem; }
+  .btn-lg { height: 40px; padding-left: 1rem;    padding-right: 1rem;    font-size: 0.875rem; }
+  .btn-primary   { @apply bg-primary text-white shadow-xs hover:bg-primary-dark; }
+  .btn-outline   { @apply bg-white border border-border text-ink-primary hover:bg-surface-hover hover:border-border-strong; }
+  .btn-ghost     { @apply bg-transparent text-ink-secondary hover:bg-surface-hover hover:text-ink-primary; }
+  .btn-danger    { @apply bg-danger text-white hover:brightness-95; }
+  .btn-danger-outline { @apply bg-white border border-danger/40 text-danger hover:bg-danger-light hover:border-danger; }
+
+  /* ---- Cards ---- */
+  .card { @apply bg-surface border border-border rounded-lg; }
+  .card-hover { @apply transition-all duration-150 hover:border-border-strong hover:shadow-sm; }
+
+  /* ---- Inputs ---- */
+  .input {
+    @apply w-full h-9 px-3 text-sm bg-surface border border-border rounded-md
+           text-ink-primary placeholder:text-ink-muted
+           focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15
+           transition-colors duration-150
+           disabled:bg-surface-muted disabled:text-ink-disabled disabled:cursor-not-allowed;
+  }
+  .input-lg { @apply h-10; }
+  .label { @apply block text-xs font-medium text-ink-primary mb-1.5; }
+  .helper { @apply text-2xs text-ink-muted mt-1; }
+  .field-error { @apply text-2xs text-danger mt-1; }
+
+  /* ---- Badges ---- */
+  .badge { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-medium leading-4; }
+  .badge-success { @apply bg-success-light text-success; }
+  .badge-danger  { @apply bg-danger-light text-danger; }
+  .badge-warning { @apply bg-warning-light text-warning; }
+  .badge-muted   { @apply bg-surface-muted text-ink-muted; }
+  .badge-primary { @apply bg-primary-light text-primary; }
+
+  /* ---- Utilities ---- */
+  .section-label { @apply text-2xs font-semibold uppercase tracking-wider text-ink-muted; }
+  .page-title    { @apply text-lg font-semibold text-ink-primary tracking-tight; }
+  .page-subtitle { @apply text-sm text-ink-muted mt-0.5; }
+  .skeleton      { @apply animate-pulse bg-surface-muted rounded; }
+  .divider       { @apply border-t border-border; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Hide browser-native password reveal icons (Edge, Chrome, Safari) */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+input[type="password"]::-webkit-credentials-auto-fill-button,
+input[type="password"]::-webkit-strong-password-auto-fill-button {
+  visibility: hidden;
+  display: none !important;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}
+
+body {
+  overflow-x: hidden;
+}

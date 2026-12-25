@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.sqlite3
+/media/
+
+# Environment files
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Frontend
+web/node_modules/
+web/dist/
+web/.env
+web/.env.*
+!web/.env.example
+
+# IDE
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Project-specific
+update_ui.ps1
+.vercel/
