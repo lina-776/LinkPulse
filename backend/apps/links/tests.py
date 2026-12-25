@@ -1,5 +1,7 @@
 ﻿
 from datetime import timedelta
+from unittest.mock import patch
+import string
 
 from django.contrib.auth.models import User
 from django.utils import timezone
@@ -210,3 +212,61 @@ class LinkUpdateTests(APITestCase):
             response.status_code,
             status.HTTP_400_BAD_REQUEST
         )
+
+
+class Base62GenerationTests(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='base62user',
+            password='password123'
+        )
+
+    def test_generated_code_has_six_characters(self):
+        link = Link.objects.create(
+            user=self.user,
+            original_url='https://example.com'
+        )
+
+        self.assertEqual(len(link.short_code), 6)
+
+    def test_generated_code_uses_only_base62_characters(self):
+        link = Link.objects.create(
+            user=self.user,
+            original_url='https://example.com'
+        )
+
+        allowed = set(string.ascii_letters + string.digits)
+
+        self.assertTrue(set(link.short_code).issubset(allowed))
+
+    def test_generated_codes_are_unique(self):
+        first = Link.objects.create(
+            user=self.user,
+            original_url='https://example.com/first'
+        )
+
+        second = Link.objects.create(
+            user=self.user,
+            original_url='https://example.com/second'
+        )
+
+        self.assertNotEqual(first.short_code, second.short_code)
+
+    def test_generator_retries_when_code_already_exists(self):
+        Link.objects.create(
+            user=self.user,
+            original_url='https://example.com/first',
+            short_code='taken1'
+        )
+
+        with patch(
+            'apps.links.models.generate_short_code',
+            side_effect=['taken1', 'fresh1']
+        ):
+            link = Link.objects.create(
+                user=self.user,
+                original_url='https://example.com/second'
+            )
+
+        self.assertEqual(link.short_code, 'fresh1')
