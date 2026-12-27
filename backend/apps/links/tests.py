@@ -526,3 +526,105 @@ class HealthAndDocumentationTests(APITestCase):
         response = self.client.get("/api/redoc/")
 
         self.assertEqual(response.status_code, 200)
+
+
+class RedirectSecurityTests(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="redirectsecurity",
+            password="password123",
+        )
+
+        self.link = Link.objects.create(
+            user=self.user,
+            original_url="https://example.com/secure",
+            short_code="secure1",
+        )
+
+    def test_post_request_cannot_trigger_redirect(self):
+        response = self.client.post("/secure1/")
+
+        self.assertEqual(response.status_code, 405)
+
+        self.link.refresh_from_db()
+
+        self.assertEqual(self.link.click_count, 0)
+        self.assertEqual(
+            Click.objects.filter(link=self.link).count(),
+            0,
+        )
+
+    def test_head_request_cannot_trigger_redirect(self):
+        response = self.client.head("/secure1/")
+
+        self.assertEqual(response.status_code, 405)
+
+        self.link.refresh_from_db()
+
+        self.assertEqual(self.link.click_count, 0)
+
+    def test_redirect_response_is_not_cached(self):
+        response = self.client.get("/secure1/")
+
+        self.assertEqual(response.status_code, 302)
+
+        cache_control = response.headers.get("Cache-Control", "")
+
+        self.assertIn("no-store", cache_control)
+        self.assertIn("no-cache", cache_control)
+
+    def test_malformed_referrer_does_not_break_redirect(self):
+        response = self.client.get(
+            "/secure1/",
+            HTTP_REFERER="not-a-valid-url",
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        click = Click.objects.get(link=self.link)
+
+        self.assertIsNone(click.referrer)
+
+    def test_oversized_referrer_is_ignored(self):
+        oversized_referrer = (
+            "https://example.com/" + ("a" * 2100)
+        )
+
+        response = self.client.get(
+            "/secure1/",
+            HTTP_REFERER=oversized_referrer,
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        click = Click.objects.get(link=self.link)
+
+        self.assertIsNone(click.referrer)
+
+    def test_valid_referrer_is_recorded(self):
+        valid_referrer = "https://google.com/search"
+
+        response = self.client.get(
+            "/secure1/",
+            HTTP_REFERER=valid_referrer,
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        click = Click.objects.get(link=self.link)
+
+        self.assertEqual(click.referrer, valid_referrer)
+
+    def test_invalid_user_agent_does_not_break_redirect(self):
+        response = self.client.get(
+            "/secure1/",
+            HTTP_USER_AGENT="",
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        click = Click.objects.get(link=self.link)
+
+        self.assertEqual(click.user_agent, "")
+        self.assertEqual(click.browser, "Unknown")

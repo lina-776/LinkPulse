@@ -54,6 +54,22 @@ class Link(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["user", "-created_at"],
+                name="link_user_created_idx",
+            ),
+            models.Index(
+                fields=["user", "-click_count"],
+                name="link_user_clicks_idx",
+            ),
+            models.Index(
+                fields=["user", "expires_at"],
+                name="link_user_expires_idx",
+            ),
+        ]
+
     def save(self, *args, **kwargs):
         # Existing links and links with custom aliases save normally.
         if not self._state.adding or self.short_code:
