@@ -1,9 +1,15 @@
 ﻿
+from urllib.parse import urlsplit
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import F, Q
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
 
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
@@ -12,6 +18,43 @@ from apps.links.models import Link
 from apps.links.serializers import LinkSerializer
 from apps.analytics.models import Click
 from apps.analytics.utils import parse_user_agent
+
+
+def get_safe_referrer(referrer):
+    """Return a valid HTTP(S) referrer or None."""
+
+    if not isinstance(referrer, str):
+        return None
+
+    referrer = referrer.strip()
+
+    if not referrer or len(referrer) > 2048:
+        return None
+
+    if any(ord(char) < 32 or ord(char) == 127 for char in referrer):
+        return None
+
+    try:
+        parsed = urlsplit(referrer)
+
+        # Validate the port as well as the URL structure.
+        parsed.port
+
+        if parsed.scheme.lower() not in ("http", "https"):
+            return None
+
+        if not parsed.netloc or not parsed.hostname:
+            return None
+
+        if parsed.username is not None or parsed.password is not None:
+            return None
+
+        URLValidator(schemes=["http", "https"])(referrer)
+
+    except (ValueError, DjangoValidationError):
+        return None
+
+    return referrer
 
 
 class LinkListCreateView(generics.ListCreateAPIView):
@@ -89,7 +132,16 @@ class LinkDetailView(generics.RetrieveUpdateDestroyAPIView):
         return Link.objects.filter(user=self.request.user)
 
 
+@never_cache
+@require_GET
 def redirect_short_link(request, short_code):
+    """
+    Redirect an eligible short link using HTTP 302.
+
+    Only GET requests are accepted. Successful redirects increment
+    the click counter atomically and record one Click entry.
+    """
+
     link = get_object_or_404(
         Link,
         short_code=short_code,
@@ -97,12 +149,23 @@ def redirect_short_link(request, short_code):
 
     now = timezone.now()
 
-    user_agent = request.META.get("HTTP_USER_AGENT", "")
-    referrer = request.META.get("HTTP_REFERER", "")
+    # Safely handle untrusted request headers.
+    raw_user_agent = request.META.get("HTTP_USER_AGENT", "")
+
+    user_agent = (
+        raw_user_agent[:512]
+        if isinstance(raw_user_agent, str)
+        else ""
+    )
+
+    raw_referrer = request.META.get("HTTP_REFERER", "")
+    referrer = get_safe_referrer(raw_referrer)
+
     parsed = parse_user_agent(user_agent)
 
     with transaction.atomic():
-        # One conditional database update prevents click-limit races.
+
+        # Check eligibility and increment the counter atomically.
         updated = (
             Link.objects.filter(
                 pk=link.pk,
@@ -122,7 +185,6 @@ def redirect_short_link(request, short_code):
         )
 
         if updated == 0:
-            # Find out why the link could not be used.
             try:
                 link.refresh_from_db(
                     fields=[
@@ -132,6 +194,7 @@ def redirect_short_link(request, short_code):
                         "click_count",
                     ]
                 )
+
             except Link.DoesNotExist:
                 raise Http404("Short link not found.")
 
@@ -158,18 +221,17 @@ def redirect_short_link(request, short_code):
                 status=410,
             )
 
-        # Refresh the destination and record the click in the same
-        # transaction as the counter update.
+        # Refresh the destination and create the click record
+        # inside the same database transaction.
         link.refresh_from_db(fields=["original_url"])
 
         Click.objects.create(
             link=link,
-            referrer=referrer if referrer else None,
-            user_agent=user_agent[:512],
+            referrer=referrer,
+            user_agent=user_agent,
             browser=parsed["browser"],
             device_category=parsed["device_category"],
             operating_system=parsed["operating_system"],
         )
 
-    # Successful shortened links always return HTTP 302.
     return HttpResponseRedirect(link.original_url)

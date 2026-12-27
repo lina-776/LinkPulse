@@ -1,35 +1,57 @@
+
 def parse_user_agent(user_agent):
-    ua = user_agent.lower() if user_agent else ''
-    browser = 'Unknown'
-    operating_system = 'Unknown'
-    device_category = 'Desktop'
+    """Extract basic browser, operating system and device information."""
 
-    if 'edg/' in ua:
-        browser = 'Edge'
-    elif 'chrome/' in ua and 'edge' not in ua:
-        browser = 'Chrome'
-    elif 'firefox/' in ua:
-        browser = 'Firefox'
-    elif 'safari/' in ua and 'chrome' not in ua:
-        browser = 'Safari'
-    elif 'opera/' in ua or 'opr/' in ua:
-        browser = 'Opera'
+    ua = user_agent.lower() if isinstance(user_agent, str) else ""
 
-    if 'windows' in ua:
-        operating_system = 'Windows'
-    elif 'mac os' in ua:
-        operating_system = 'macOS'
-    elif 'android' in ua:
-        operating_system = 'Android'
-        device_category = 'Mobile'
-    elif 'iphone' in ua or 'ipad' in ua:
-        operating_system = 'iOS'
-        device_category = 'Mobile' if 'iphone' in ua else 'Tablet'
-    elif 'linux' in ua:
-        operating_system = 'Linux'
+    browser = "Unknown"
+    operating_system = "Unknown"
+    device_category = "Desktop"
+
+    # Browser detection
+    if "edg/" in ua or "edga/" in ua or "edgios/" in ua:
+        browser = "Edge"
+
+    elif "opr/" in ua or "opera/" in ua:
+        browser = "Opera"
+
+    elif "firefox/" in ua or "fxios/" in ua:
+        browser = "Firefox"
+
+    elif "chrome/" in ua or "crios/" in ua:
+        browser = "Chrome"
+
+    elif "safari/" in ua:
+        browser = "Safari"
+
+    # Operating system and device detection
+    if "iphone" in ua or "ipad" in ua or "ipod" in ua:
+        operating_system = "iOS"
+
+        if "ipad" in ua:
+            device_category = "Tablet"
+        else:
+            device_category = "Mobile"
+
+    elif "android" in ua:
+        operating_system = "Android"
+
+        if "mobile" in ua:
+            device_category = "Mobile"
+        else:
+            device_category = "Tablet"
+
+    elif "windows" in ua:
+        operating_system = "Windows"
+
+    elif "mac os" in ua or "macintosh" in ua:
+        operating_system = "macOS"
+
+    elif "linux" in ua:
+        operating_system = "Linux"
 
     return {
-        'browser': browser,
-        'operating_system': operating_system,
-        'device_category': device_category,
+        "browser": browser,
+        "operating_system": operating_system,
+        "device_category": device_category,
     }
