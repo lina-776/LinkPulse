@@ -13,29 +13,27 @@ from apps.links.models import Link
 
 
 class LinkSerializer(serializers.ModelSerializer):
-    click_count = serializers.SerializerMethodField(read_only=True)
+    click_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Link
         fields = [
-            'id',
-            'original_url',
-            'short_code',
-            'is_active',
-            'expires_at',
-            'created_at',
-            'updated_at',
-            'click_count',
+            "id",
+            "original_url",
+            "short_code",
+            "is_active",
+            "expires_at",
+            "max_clicks",
+            "click_count",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = [
-            'id',
-            'created_at',
-            'updated_at',
-            'click_count',
+            "id",
+            "click_count",
+            "created_at",
+            "updated_at",
         ]
-
-    def get_click_count(self, obj):
-        return obj.clicks.count()
 
     def validate_short_code(self, value):
         if value and not value.isalnum():
@@ -56,20 +54,28 @@ class LinkSerializer(serializers.ModelSerializer):
 
         return value
 
+    def validate_max_clicks(self, value):
+        if value is not None and value < 1:
+            raise serializers.ValidationError(
+                "Maximum clicks must be at least 1, or null for unlimited clicks."
+            )
+
+        return value
+
     def validate_original_url(self, value):
         if not isinstance(value, str) or not value:
             raise serializers.ValidationError("A URL is required.")
 
-        # Reject whitespace and control characters.
-        if value != value.strip() or any(ord(char) < 32 for char in value):
-            raise serializers.ValidationError("URL contains invalid whitespace.")
+        if value != value.strip() or any(
+            ord(char) < 32 for char in value
+        ):
+            raise serializers.ValidationError(
+                "URL contains invalid whitespace."
+            )
 
         try:
             parsed = urlsplit(value)
-
-            # Accessing .port also validates malformed port numbers.
             parsed.port
-
             hostname = parsed.hostname
 
         except ValueError:
@@ -93,11 +99,12 @@ class LinkSerializer(serializers.ModelSerializer):
         try:
             URLValidator(schemes=["http", "https"])(value)
         except DjangoValidationError:
-            raise serializers.ValidationError("Enter a valid HTTP or HTTPS URL.")
+            raise serializers.ValidationError(
+                "Enter a valid HTTP or HTTPS URL."
+            )
 
         hostname = hostname.rstrip(".").lower()
 
-        # Reject localhost and common private/internal hostnames.
         blocked_suffixes = (
             ".localhost",
             ".local",
@@ -116,7 +123,6 @@ class LinkSerializer(serializers.ModelSerializer):
                 "Local and internal hostnames are not allowed."
             )
 
-        # Validate IP addresses and reject non-public IP ranges.
         try:
             ip = ipaddress.ip_address(hostname)
 
@@ -126,7 +132,6 @@ class LinkSerializer(serializers.ModelSerializer):
                 )
 
         except ValueError:
-            # It is a hostname, not an IP address.
             try:
                 ascii_hostname = hostname.encode("idna").decode("ascii")
             except UnicodeError:
@@ -137,7 +142,6 @@ class LinkSerializer(serializers.ModelSerializer):
 
             labels = ascii_hostname.split(".")
 
-            # Require a fully qualified-looking public domain.
             if len(labels) < 2:
                 raise serializers.ValidationError(
                     "URL must use a valid public domain."
@@ -147,10 +151,12 @@ class LinkSerializer(serializers.ModelSerializer):
                 r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
             )
 
-            if any(not label_pattern.fullmatch(label) for label in labels):
+            if any(
+                not label_pattern.fullmatch(label)
+                for label in labels
+            ):
                 raise serializers.ValidationError("Hostname is invalid.")
 
-        # Prevent links that point back to this LinkPulse installation.
         configured_domains = getattr(
             settings,
             "LINKPULSE_PUBLIC_DOMAINS",

@@ -3,6 +3,7 @@ import string
 import secrets
 
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 
@@ -25,6 +26,7 @@ class Link(models.Model):
     )
 
     original_url = models.URLField(max_length=2048)
+
     short_code = models.CharField(
         max_length=50,
         unique=True,
@@ -32,16 +34,33 @@ class Link(models.Model):
     )
 
     is_active = models.BooleanField(default=True)
-    expires_at = models.DateTimeField(null=True, blank=True)
+
+    expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    max_clicks = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
+
+    click_count = models.PositiveIntegerField(
+        default=0,
+        editable=False,
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
-        if self.short_code:
+        # Existing links and links with custom aliases save normally.
+        if not self._state.adding or self.short_code:
             super().save(*args, **kwargs)
             return
 
+        # Retry if a generated code collides with an existing code.
         for attempt in range(10):
             self.short_code = generate_short_code()
 
@@ -52,11 +71,10 @@ class Link(models.Model):
                 return
 
             except IntegrityError:
-                # Restore the object state before attempting another insert.
+                # Reset the instance before attempting another insert.
                 self.pk = None
                 self._state.adding = True
 
-                # Retry only if the generated short code collided.
                 if Link.objects.filter(
                     short_code=self.short_code
                 ).exists():
@@ -72,6 +90,12 @@ class Link(models.Model):
         return (
             self.expires_at is not None
             and timezone.now() >= self.expires_at
+        )
+
+    def is_exhausted(self):
+        return (
+            self.max_clicks is not None
+            and self.click_count >= self.max_clicks
         )
 
     def __str__(self):
