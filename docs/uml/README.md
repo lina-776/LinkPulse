@@ -1,31 +1,74 @@
-﻿# LinkPulse UML Documentation
+﻿
+# LinkPulse UML Documentation
 
-This folder contains the UML source diagrams for the LinkPulse project.
+This folder contains the six required UML diagrams for LinkPulse.
 
-## Diagrams
+## Required UML Diagrams
 
-| File | Description |
-|---|---|
-| `use-case.puml` | Actors and backend use cases |
-| `class-diagram.puml` | Main database entities and relationships |
-| `link-creation-sequence.puml` | Short-link creation workflow |
-| `redirection-sequence.puml` | Short-link redirection and click-recording workflow |
+| Category | File | Description |
+|---|---|---|
+| Use Case | `use-case.puml` | Actors and system functionality |
+| Class | `class-diagram.puml` | Main entities, attributes and relationships |
+| Sequence | `redirection-sequence.puml` | Public short-link redirection and analytics workflow |
+| State-Transition | `link-state-transition.puml` | Link lifecycle and eligibility states |
+| Activity | `link-validation-activity.puml` | Link creation validation and redirect decisions |
+| Deployment | `deployment-diagram.puml` | Application deployment architecture |
 
 ## Implementation Notes
 
-These diagrams describe the current backend implementation.
+The diagrams describe the current implementation unless explicitly marked as proposed.
 
 - Authentication uses JWT access and refresh tokens.
 - Each Link belongs to one User.
 - Each Profile belongs to one User.
 - Each Click belongs to one Link.
-- Short-link codes can be generated automatically or supplied as custom aliases.
-- Redirect eligibility is checked atomically.
+- Short codes use Base62 generation or custom aliases.
+- Generated-code collision retries are limited to ten attempts.
+- Destination URLs undergo security validation.
+- Link ownership is enforced through authenticated API requests.
+- Redirect eligibility and click quotas are checked atomically.
 - Click records are currently created synchronously during redirection.
 
-The redirection sequence should be updated when asynchronous analytics processing is integrated.
+## Link Lifecycle
 
-## Updating the Diagrams
+A short link can be:
 
-Edit the `.puml` files whenever the implementation changes.
-Keep these diagrams synchronized with the actual source code.
+- Created
+- Active
+- Manually disabled
+- Expired
+- Exhausted
+- Deleted
+
+Active links return HTTP 302 when successfully accessed.
+
+Unknown or disabled links return HTTP 404.
+
+Expired or exhausted links return HTTP 410.
+
+## Deployment Architecture
+
+The deployment diagram describes the proposed target architecture.
+
+The following components remain subject to implementation or confirmation:
+
+- PostgreSQL production database.
+- Upstash QStash.
+- Analytics worker.
+- IP geolocation provider.
+- Frontend and backend hosting providers.
+- CI/CD deployment workflow.
+
+Proposed infrastructure must not be confused with completed implementation.
+
+## Future Updates
+
+- Update the redirection sequence after asynchronous analytics integration.
+- Update the deployment diagram when hosting providers are confirmed.
+- Keep all UML diagrams synchronized with the actual source code.
+
+## Previewing
+
+Install the PlantUML extension in Visual Studio Code.
+
+Open a `.puml` file and press Alt + D to preview it.

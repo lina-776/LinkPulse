@@ -1,0 +1,276 @@
+﻿
+@startuml
+title LinkPulse - Activity Diagram
+
+skinparam shadowing false
+skinparam defaultFontSize 13
+
+skinparam activity {
+    BackgroundColor White
+    BorderColor #334155
+    ArrowColor #475569
+}
+
+start
+
+:Receive HTTP request;
+
+if (POST /api/links/?) then (Yes)
+
+    partition "Django REST API - Link Creation" {
+
+        :Check IsAuthenticated permission;
+
+        if (User authenticated?) then (Yes)
+        else (No)
+            :Return 401 Unauthorized;
+            stop
+        endif
+
+        :Validate destination URL;
+        :Validate optional expiry and click limit;
+
+        if (HTTP/HTTPS and valid URL structure?) then (Yes)
+        else (No)
+            :Return 400 Bad Request;
+            stop
+        endif
+
+        :Validate hostname and port;
+        :Reject embedded credentials;
+        :Check local/private destinations;
+        :Check LinkPulse own domain;
+
+        if (Destination is safe?) then (Yes)
+        else (No)
+            :Reject unsafe destination;
+            :Return 400 Bad Request;
+            stop
+        endif
+
+        if (Custom alias supplied?) then (Yes)
+
+            :Validate alias characters;
+
+            if (Alias is alphanumeric?) then (Yes)
+                :Check global alias uniqueness;
+
+                if (Alias available?) then (Yes)
+                else (No)
+                    :Return 400 Bad Request;
+                    :Display alias conflict;
+                    stop
+                endif
+
+            else (No)
+                :Return 400 Bad Request;
+                :Display invalid alias error;
+                stop
+            endif
+
+        else (No)
+            :No custom alias supplied;
+        endif
+
+        :Check duplicate destination\nfor authenticated owner;
+
+        if (Duplicate destination?) then (Yes)
+            :Return 400 Bad Request;
+            :Display duplicate-link error;
+            stop
+        else (No)
+        endif
+
+        :Assign authenticated user as Link owner;
+
+        if (Custom alias supplied?) then (Yes)
+
+            :Save Link with custom short_code;
+
+            if (Database INSERT successful?) then (Yes)
+                :Return 201 Created;
+            else (No)
+                :Propagate IntegrityError;
+                :Unhandled server error;
+                stop
+            endif
+
+        else (No)
+
+            :Initialize attempt_number = 0;
+            :Initialize code_saved = false;
+
+            while (attempt_number < 10 and\ncode_saved == false?) is (Yes)
+
+                :Increment attempt_number;
+                :Generate six-character Base62 code;
+                :Attempt database INSERT;
+
+                if (INSERT successful?) then (Yes)
+
+                    :code_saved = true;
+
+                else (IntegrityError)
+
+                    :Reset model instance state;
+                    :Check whether generated code exists;
+
+                    if (Short-code collision confirmed?) then (Yes)
+
+                        if (attempt_number < 10?) then (Yes)
+                            :Continue with next generation attempt;
+                        else (No)
+                            :Raise RuntimeError;
+                            :Propagate unhandled exception;
+                            :Request fails with HTTP 500;
+                            stop
+                        endif
+
+                    else (No)
+                        :Re-raise IntegrityError;
+                        :Propagate unexpected database error;
+                        stop
+                    endif
+
+                endif
+
+            endwhile (No)
+
+            :Return 201 Created;
+
+        endif
+    }
+
+    partition "User / Frontend" {
+        :Receive created Link information;
+        :Display generated short URL;
+    }
+
+else (No)
+
+    if (GET /{short_code}/?) then (Yes)
+
+        partition "Django Public Redirect" {
+
+            :Apply GET-only restriction;
+
+            if (Request method is GET?) then (Yes)
+            else (No)
+                :Return 405 Method Not Allowed;
+                stop
+            endif
+
+            :Apply anonymous redirect throttle;
+
+            if (Within redirect rate limit?) then (Yes)
+            else (No)
+                :Return 429 Too Many Requests;
+                stop
+            endif
+
+            :Find Link by short_code;
+
+            if (Link exists?) then (Yes)
+            else (No)
+                :Return 404 Not Found;
+                stop
+            endif
+
+            :Sanitize User-Agent;
+            :Validate HTTP Referer;
+            :Parse browser, device and OS;
+            :Read current timestamp;
+
+            :Begin database transaction;
+
+            :Execute conditional atomic UPDATE;
+
+            note right
+                Increment click_count only if:
+
+                - is_active = true
+                - expires_at is NULL or in the future
+                - max_clicks is NULL or
+                  click_count < max_clicks
+
+                The UPDATE increments the counter once.
+            end note
+
+            if (Exactly one row updated?) then (Yes)
+
+                :Refresh original_url;
+                :Create Click record;
+                :Commit transaction;
+                :Return HTTP 302 Redirect;
+
+            else (No)
+
+                :Reload Link eligibility fields;
+
+                if (Link still exists?) then (Yes)
+
+                    if (Link is active?) then (Yes)
+
+                        if (Link has expired?) then (Yes)
+                            :Return 410 Gone;
+                            :Explain link expired;
+                        else (No)
+
+                            if (Click quota exhausted?) then (Yes)
+                                :Return 410 Gone;
+                                :Explain quota exhausted;
+                            else (No)
+                                :Return 410 Gone;
+                                :Explain unexpected eligibility mismatch;
+                            endif
+
+                        endif
+
+                    else (No)
+                        :Return 404 Not Found;
+                        :Explain link inactive;
+                    endif
+
+                else (No)
+                    :Return 404 Not Found;
+                    :Explain link no longer exists;
+                endif
+
+            endif
+        }
+
+        partition "Visitor / Browser" {
+            :Open original destination\nif HTTP 302 was returned;
+        }
+
+    else (No)
+        :Request is outside these two workflows;
+        stop
+    endif
+
+endif
+
+stop
+
+note right
+    CURRENT IMPLEMENTATION
+
+    Link creation:
+    - HTTP/HTTPS URL validation.
+    - Custom alias uniqueness.
+    - Duplicate destination validation.
+    - Six-character Base62 generation.
+    - Maximum of 10 collision attempts.
+
+    Redirection:
+    - GET-only endpoint.
+    - Anonymous redirect throttling.
+    - Atomic click-counter update.
+    - Synchronous Click creation.
+    - Counter and Click share one transaction.
+
+    QStash and geolocation processing
+    remain planned integrations.
+end note
+
+@enduml
