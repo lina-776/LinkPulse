@@ -13,6 +13,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.links.models import Link
 from apps.analytics.models import Click
 
+from django.test import override_settings
 
 class LinkTests(APITestCase):
 
@@ -270,3 +271,89 @@ class Base62GenerationTests(APITestCase):
             )
 
         self.assertEqual(link.short_code, 'fresh1')
+
+
+class LinkURLValidationTests(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="urltestuser",
+            password="password123",
+        )
+
+        token = str(RefreshToken.for_user(self.user).access_token)
+
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {token}"
+        )
+
+    def create_link(self, url):
+        return self.client.post(
+            "/api/links/",
+            {
+                "original_url": url,
+            },
+            format="json",
+        )
+
+    def test_valid_https_url_is_accepted(self):
+        response = self.create_link("https://example.com/page")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_valid_http_url_is_accepted(self):
+        response = self.create_link("http://example.org")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_javascript_url_is_rejected(self):
+        response = self.create_link("javascript:alert(1)")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_ftp_url_is_rejected(self):
+        response = self.create_link("ftp://example.com/file")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_localhost_is_rejected(self):
+        response = self.create_link("http://localhost:8000")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_private_ipv4_is_rejected(self):
+        response = self.create_link("http://192.168.1.1")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_loopback_ipv4_is_rejected(self):
+        response = self.create_link("http://127.0.0.1")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_loopback_ipv6_is_rejected(self):
+        response = self.create_link("http://[::1]")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_url_without_hostname_is_rejected(self):
+        response = self.create_link("https:///page")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_url_with_credentials_is_rejected(self):
+        response = self.create_link(
+            "https://username:password@example.com"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_linkpulse_domain_is_rejected(self):
+        with override_settings(
+            LINKPULSE_PUBLIC_DOMAINS=["linkpulse.example.com"]
+        ):
+            response = self.create_link(
+                "https://linkpulse.example.com/dashboard"
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

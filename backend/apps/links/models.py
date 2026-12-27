@@ -1,3 +1,4 @@
+
 import string
 import secrets
 
@@ -9,19 +10,30 @@ from django.utils import timezone
 def generate_short_code(length=6):
     """Generate a random Base62 short code."""
     alphabet = string.ascii_letters + string.digits
-    return ''.join(secrets.choice(alphabet) for _ in range(length))
+
+    return "".join(
+        secrets.choice(alphabet)
+        for _ in range(length)
+    )
 
 
 class Link(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='links'
+        related_name="links",
     )
+
     original_url = models.URLField(max_length=2048)
-    short_code = models.CharField(max_length=50, unique=True, blank=True)
+    short_code = models.CharField(
+        max_length=50,
+        unique=True,
+        blank=True,
+    )
+
     is_active = models.BooleanField(default=True)
     expires_at = models.DateTimeField(null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -30,19 +42,26 @@ class Link(models.Model):
             super().save(*args, **kwargs)
             return
 
-        # Retry if another request generates the same code.
         for attempt in range(10):
             self.short_code = generate_short_code()
 
             try:
                 with transaction.atomic():
                     super().save(*args, **kwargs)
+
                 return
 
             except IntegrityError:
-                # Retry only if the generated code caused the collision.
-                if Link.objects.filter(short_code=self.short_code).exists():
+                # Restore the object state before attempting another insert.
+                self.pk = None
+                self._state.adding = True
+
+                # Retry only if the generated short code collided.
+                if Link.objects.filter(
+                    short_code=self.short_code
+                ).exists():
                     continue
+
                 raise
 
         raise RuntimeError(
