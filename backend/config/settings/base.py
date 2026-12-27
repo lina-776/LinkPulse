@@ -103,3 +103,9 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
+
+LINKPULSE_PUBLIC_DOMAINS = [
+    domain.strip().lower()
+    for domain in os.getenv("LINKPULSE_PUBLIC_DOMAINS", "").split(",")
+    if domain.strip()
+]
