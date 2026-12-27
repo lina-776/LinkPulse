@@ -1,9 +1,11 @@
 ﻿
+import json
+import string
 from datetime import timedelta
 from unittest.mock import patch
-import string
 
 from django.contrib.auth.models import User
+from django.test import override_settings
 from django.utils import timezone
 
 from rest_framework import status
@@ -13,19 +15,18 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.links.models import Link
 from apps.analytics.models import Click
 
-from django.test import override_settings
 
 class LinkTests(APITestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='owner',
-            password='ownerpass123'
+            username="owner",
+            password="ownerpass123",
         )
 
         self.other_user = User.objects.create_user(
-            username='other',
-            password='otherpass123'
+            username="other",
+            password="otherpass123",
         )
 
         self.access_token = str(
@@ -33,121 +34,136 @@ class LinkTests(APITestCase):
         )
 
         self.client.credentials(
-            HTTP_AUTHORIZATION=f'Bearer {self.access_token}'
+            HTTP_AUTHORIZATION=f"Bearer {self.access_token}"
         )
 
     def test_create_link_without_auth(self):
         self.client.credentials()
 
-        response = self.client.post('/api/links/', {
-            'original_url': 'https://example.com',
-            'short_code': 'abc123',
-        }, format='json')
+        response = self.client.post(
+            "/api/links/",
+            {
+                "original_url": "https://example.com",
+                "short_code": "abc123",
+            },
+            format="json",
+        )
 
         self.assertIn(
             response.status_code,
-            [status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN]
+            [
+                status.HTTP_401_UNAUTHORIZED,
+                status.HTTP_403_FORBIDDEN,
+            ],
         )
 
     def test_create_link_with_auth(self):
-        response = self.client.post('/api/links/', {
-            'original_url': 'https://example.com/python',
-            'short_code': 'pycourse',
-        }, format='json')
+        response = self.client.post(
+            "/api/links/",
+            {
+                "original_url": "https://example.com/python",
+                "short_code": "pycourse",
+            },
+            format="json",
+        )
 
         self.assertEqual(
             response.status_code,
-            status.HTTP_201_CREATED
+            status.HTTP_201_CREATED,
         )
 
         self.assertTrue(
             Link.objects.filter(
-                short_code='pycourse',
-                user=self.user
+                short_code="pycourse",
+                user=self.user,
             ).exists()
         )
 
     def test_duplicate_short_code_rejected(self):
         Link.objects.create(
             user=self.user,
-            original_url='https://example.com/one',
-            short_code='duplicate'
+            original_url="https://example.com/one",
+            short_code="duplicate",
         )
 
-        response = self.client.post('/api/links/', {
-            'original_url': 'https://example.com/two',
-            'short_code': 'duplicate',
-        }, format='json')
+        response = self.client.post(
+            "/api/links/",
+            {
+                "original_url": "https://example.com/two",
+                "short_code": "duplicate",
+            },
+            format="json",
+        )
 
         self.assertEqual(
             response.status_code,
-            status.HTTP_400_BAD_REQUEST
+            status.HTTP_400_BAD_REQUEST,
         )
 
     def test_user_cannot_see_other_users_link(self):
         Link.objects.create(
             user=self.other_user,
-            original_url='https://example.com/other',
-            short_code='otherlink'
+            original_url="https://example.com/other",
+            short_code="otherlink",
         )
 
-        response = self.client.get('/api/links/')
+        response = self.client.get("/api/links/")
 
         self.assertEqual(
             response.status_code,
-            status.HTTP_200_OK
+            status.HTTP_200_OK,
         )
 
-        self.assertEqual(len(response.data['results']), 0)
+        self.assertEqual(len(response.data["results"]), 0)
 
     def test_redirect_records_click(self):
         link = Link.objects.create(
             user=self.user,
-            original_url='https://example.com/target',
-            short_code='clickme'
+            original_url="https://example.com/target",
+            short_code="clickme",
         )
 
-        response = self.client.get('/clickme/')
+        response = self.client.get("/clickme/")
 
         self.assertEqual(response.status_code, 302)
 
         self.assertEqual(
             Click.objects.filter(link=link).count(),
-            1
+            1,
         )
 
     def test_expired_link_returns_410(self):
         link = Link.objects.create(
             user=self.user,
-            original_url='https://example.com/expired',
-            short_code='expired1',
-            expires_at=timezone.now() - timedelta(days=1)
+            original_url="https://example.com/expired",
+            short_code="expired1",
+            expires_at=timezone.now() - timedelta(days=1),
         )
 
-        response = self.client.get('/expired1/')
+        response = self.client.get("/expired1/")
 
         self.assertEqual(response.status_code, 410)
 
         self.assertEqual(
             Click.objects.filter(link=link).count(),
-            0
+            0,
         )
 
     def test_disabled_link_returns_404(self):
         link = Link.objects.create(
             user=self.user,
-            original_url='https://example.com/disabled',
-            short_code='disabled1',
-            is_active=False
+            original_url="https://example.com/disabled",
+            short_code="disabled1",
+            is_active=False,
         )
 
-        response = self.client.get('/disabled1/')
+        response = self.client.get("/disabled1/")
 
         self.assertEqual(response.status_code, 404)
 
         self.assertEqual(
             Click.objects.filter(link=link).count(),
-            0
+            0,
         )
 
 
@@ -155,13 +171,13 @@ class LinkUpdateTests(APITestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='updateuser',
-            password='password123'
+            username="updateuser",
+            password="password123",
         )
 
         self.other_user = User.objects.create_user(
-            username='otheruser2',
-            password='password123'
+            username="otheruser2",
+            password="password123",
         )
 
         self.access_token = str(
@@ -169,49 +185,49 @@ class LinkUpdateTests(APITestCase):
         )
 
         self.client.credentials(
-            HTTP_AUTHORIZATION=f'Bearer {self.access_token}'
+            HTTP_AUTHORIZATION=f"Bearer {self.access_token}"
         )
 
     def test_update_link_with_existing_alias(self):
         link = Link.objects.create(
             user=self.user,
-            original_url='https://example.com/1',
-            short_code='myalias'
+            original_url="https://example.com/1",
+            short_code="myalias",
         )
 
         response = self.client.patch(
-            f'/api/links/{link.id}/',
-            {'short_code': 'myalias'},
-            format='json'
+            f"/api/links/{link.id}/",
+            {"short_code": "myalias"},
+            format="json",
         )
 
         self.assertEqual(
             response.status_code,
-            status.HTTP_200_OK
+            status.HTTP_200_OK,
         )
 
     def test_update_link_with_other_users_alias(self):
         Link.objects.create(
             user=self.other_user,
-            original_url='https://example.com/2',
-            short_code='otheralias'
+            original_url="https://example.com/2",
+            short_code="otheralias",
         )
 
         link = Link.objects.create(
             user=self.user,
-            original_url='https://example.com/3',
-            short_code='myalias'
+            original_url="https://example.com/3",
+            short_code="myalias",
         )
 
         response = self.client.patch(
-            f'/api/links/{link.id}/',
-            {'short_code': 'otheralias'},
-            format='json'
+            f"/api/links/{link.id}/",
+            {"short_code": "otheralias"},
+            format="json",
         )
 
         self.assertEqual(
             response.status_code,
-            status.HTTP_400_BAD_REQUEST
+            status.HTTP_400_BAD_REQUEST,
         )
 
 
@@ -219,14 +235,14 @@ class Base62GenerationTests(APITestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='base62user',
-            password='password123'
+            username="base62user",
+            password="password123",
         )
 
     def test_generated_code_has_six_characters(self):
         link = Link.objects.create(
             user=self.user,
-            original_url='https://example.com'
+            original_url="https://example.com",
         )
 
         self.assertEqual(len(link.short_code), 6)
@@ -234,7 +250,7 @@ class Base62GenerationTests(APITestCase):
     def test_generated_code_uses_only_base62_characters(self):
         link = Link.objects.create(
             user=self.user,
-            original_url='https://example.com'
+            original_url="https://example.com",
         )
 
         allowed = set(string.ascii_letters + string.digits)
@@ -244,12 +260,12 @@ class Base62GenerationTests(APITestCase):
     def test_generated_codes_are_unique(self):
         first = Link.objects.create(
             user=self.user,
-            original_url='https://example.com/first'
+            original_url="https://example.com/first",
         )
 
         second = Link.objects.create(
             user=self.user,
-            original_url='https://example.com/second'
+            original_url="https://example.com/second",
         )
 
         self.assertNotEqual(first.short_code, second.short_code)
@@ -257,20 +273,20 @@ class Base62GenerationTests(APITestCase):
     def test_generator_retries_when_code_already_exists(self):
         Link.objects.create(
             user=self.user,
-            original_url='https://example.com/first',
-            short_code='taken1'
+            original_url="https://example.com/first",
+            short_code="taken1",
         )
 
         with patch(
-            'apps.links.models.generate_short_code',
-            side_effect=['taken1', 'fresh1']
+            "apps.links.models.generate_short_code",
+            side_effect=["taken1", "fresh1"],
         ):
             link = Link.objects.create(
                 user=self.user,
-                original_url='https://example.com/second'
+                original_url="https://example.com/second",
             )
 
-        self.assertEqual(link.short_code, 'fresh1')
+        self.assertEqual(link.short_code, "fresh1")
 
 
 class LinkURLValidationTests(APITestCase):
@@ -281,7 +297,9 @@ class LinkURLValidationTests(APITestCase):
             password="password123",
         )
 
-        token = str(RefreshToken.for_user(self.user).access_token)
+        token = str(
+            RefreshToken.for_user(self.user).access_token
+        )
 
         self.client.credentials(
             HTTP_AUTHORIZATION=f"Bearer {token}"
@@ -290,9 +308,7 @@ class LinkURLValidationTests(APITestCase):
     def create_link(self, url):
         return self.client.post(
             "/api/links/",
-            {
-                "original_url": url,
-            },
+            {"original_url": url},
             format="json",
         )
 
@@ -394,6 +410,7 @@ class LinkClickLimitTests(APITestCase):
         link.refresh_from_db()
 
         self.assertEqual(link.click_count, 2)
+
         self.assertEqual(
             Click.objects.filter(link=link).count(),
             2,
@@ -413,6 +430,7 @@ class LinkClickLimitTests(APITestCase):
         link.refresh_from_db()
 
         self.assertEqual(link.click_count, 3)
+
         self.assertEqual(
             Click.objects.filter(link=link).count(),
             3,
@@ -449,7 +467,62 @@ class LinkClickLimitTests(APITestCase):
         link.refresh_from_db()
 
         self.assertEqual(link.click_count, 1)
+
         self.assertEqual(
             Click.objects.filter(link=link).count(),
             0,
         )
+
+
+class HealthAndDocumentationTests(APITestCase):
+
+    def test_health_endpoint_returns_database_status(self):
+        response = self.client.get("/api/health/")
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(response.json()["service"], "LinkPulse API")
+        self.assertEqual(response.json()["status"], "ok")
+        self.assertEqual(response.json()["database"], "connected")
+
+    def test_api_root_returns_linkpulse_information(self):
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(
+            response.json()["service"],
+            "LinkPulse API",
+        )
+
+    def test_openapi_schema_is_available(self):
+        response = self.client.get(
+            "/api/schema/",
+            HTTP_ACCEPT="application/vnd.oai.openapi+json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            "application/vnd.oai.openapi+json",
+            response["Content-Type"],
+        )
+
+        schema = json.loads(response.content.decode("utf-8"))
+
+        self.assertIn("openapi", schema)
+
+        self.assertEqual(
+            schema["info"]["title"],
+            "LinkPulse API",
+        )
+
+    def test_swagger_documentation_is_available(self):
+        response = self.client.get("/api/docs/")
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_redoc_documentation_is_available(self):
+        response = self.client.get("/api/redoc/")
+
+        self.assertEqual(response.status_code, 200)
