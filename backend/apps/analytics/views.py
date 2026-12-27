@@ -6,17 +6,165 @@ from django.db.models.functions import TruncDate
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 
+from rest_framework import serializers
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from apps.links.models import Link
 from apps.analytics.models import Click
 
 
+# ============================================================
+# OPENAPI SCHEMAS
+# ============================================================
+
+DateCountListSchema = inline_serializer(
+    name="AnalyticsDateCount",
+    fields={
+        "date": serializers.DateField(),
+        "count": serializers.IntegerField(),
+    },
+    many=True,
+)
+
+TopLinksListSchema = inline_serializer(
+    name="AnalyticsTopLink",
+    fields={
+        "id": serializers.IntegerField(),
+        "short_code": serializers.CharField(),
+        "original_url": serializers.URLField(),
+        "click_count": serializers.IntegerField(),
+    },
+    many=True,
+)
+
+RecentDashboardClicksSchema = inline_serializer(
+    name="AnalyticsRecentDashboardClick",
+    fields={
+        "id": serializers.IntegerField(),
+        "clicked_at": serializers.DateTimeField(),
+        "browser": serializers.CharField(),
+        "device_category": serializers.CharField(),
+        "operating_system": serializers.CharField(),
+        "referrer": serializers.URLField(
+            allow_null=True,
+            allow_blank=True,
+        ),
+        "link__short_code": serializers.CharField(),
+    },
+    many=True,
+)
+
+DashboardResponseSchema = inline_serializer(
+    name="AnalyticsDashboardResponse",
+    fields={
+        "total_links": serializers.IntegerField(),
+        "active_links": serializers.IntegerField(),
+        "expired_links": serializers.IntegerField(),
+        "total_clicks": serializers.IntegerField(),
+        "clicks_over_time": DateCountListSchema,
+        "top_links": TopLinksListSchema,
+        "recent_clicks": RecentDashboardClicksSchema,
+    },
+)
+
+LinkSummarySchema = inline_serializer(
+    name="AnalyticsLinkSummary",
+    fields={
+        "id": serializers.IntegerField(),
+        "short_code": serializers.CharField(),
+        "original_url": serializers.URLField(),
+        "is_active": serializers.BooleanField(),
+        "expires_at": serializers.DateTimeField(allow_null=True),
+        "created_at": serializers.DateTimeField(),
+    },
+)
+
+DeviceBreakdownSchema = inline_serializer(
+    name="AnalyticsDeviceBreakdown",
+    fields={
+        "device_category": serializers.CharField(),
+        "count": serializers.IntegerField(),
+    },
+    many=True,
+)
+
+BrowserBreakdownSchema = inline_serializer(
+    name="AnalyticsBrowserBreakdown",
+    fields={
+        "browser": serializers.CharField(),
+        "count": serializers.IntegerField(),
+    },
+    many=True,
+)
+
+OSBreakdownSchema = inline_serializer(
+    name="AnalyticsOSBreakdown",
+    fields={
+        "operating_system": serializers.CharField(),
+        "count": serializers.IntegerField(),
+    },
+    many=True,
+)
+
+ReferrerBreakdownSchema = inline_serializer(
+    name="AnalyticsReferrerBreakdown",
+    fields={
+        "referrer": serializers.URLField(
+            allow_null=True,
+            allow_blank=True,
+        ),
+        "count": serializers.IntegerField(),
+    },
+    many=True,
+)
+
+RecentLinkClicksSchema = inline_serializer(
+    name="AnalyticsRecentLinkClick",
+    fields={
+        "id": serializers.IntegerField(),
+        "clicked_at": serializers.DateTimeField(),
+        "browser": serializers.CharField(),
+        "device_category": serializers.CharField(),
+        "operating_system": serializers.CharField(),
+        "referrer": serializers.URLField(
+            allow_null=True,
+            allow_blank=True,
+        ),
+    },
+    many=True,
+)
+
+LinkAnalyticsResponseSchema = inline_serializer(
+    name="LinkAnalyticsResponse",
+    fields={
+        "link": LinkSummarySchema,
+        "total_clicks": serializers.IntegerField(),
+        "clicks_over_time": DateCountListSchema,
+        "device_breakdown": DeviceBreakdownSchema,
+        "browser_breakdown": BrowserBreakdownSchema,
+        "os_breakdown": OSBreakdownSchema,
+        "referrer_breakdown": ReferrerBreakdownSchema,
+        "recent_clicks": RecentLinkClicksSchema,
+    },
+)
+
+
+# ============================================================
+# DASHBOARD ANALYTICS
+# ============================================================
+
 class DashboardAnalyticsView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        operation_id="analytics_dashboard",
+        tags=["Analytics"],
+        responses={200: DashboardResponseSchema},
+    )
     def get(self, request):
         links = Link.objects.filter(user=request.user)
 
@@ -51,7 +199,6 @@ class DashboardAnalyticsView(APIView):
             .order_by("date")
         )
 
-        # click_count is now a real Link model field.
         top_links = (
             links.order_by("-click_count")[:5]
             .values(
@@ -87,9 +234,18 @@ class DashboardAnalyticsView(APIView):
         })
 
 
+# ============================================================
+# INDIVIDUAL LINK ANALYTICS
+# ============================================================
+
 class LinkAnalyticsView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        operation_id="analytics_link_detail",
+        tags=["Analytics"],
+        responses={200: LinkAnalyticsResponseSchema},
+    )
     def get(self, request, link_id):
         link = get_object_or_404(
             Link,
@@ -100,7 +256,6 @@ class LinkAnalyticsView(APIView):
         clicks = Click.objects.filter(link=link)
         total_clicks = clicks.count()
 
-        # Clicks over time
         clicks_over_time = (
             clicks.annotate(date=TruncDate("clicked_at"))
             .values("date")
@@ -108,28 +263,24 @@ class LinkAnalyticsView(APIView):
             .order_by("date")
         )
 
-        # Device breakdown
         device_breakdown = (
             clicks.values("device_category")
             .annotate(count=Count("id"))
             .order_by("-count")
         )
 
-        # Browser breakdown
         browser_breakdown = (
             clicks.values("browser")
             .annotate(count=Count("id"))
             .order_by("-count")
         )
 
-        # Operating system breakdown
         os_breakdown = (
             clicks.values("operating_system")
             .annotate(count=Count("id"))
             .order_by("-count")
         )
 
-        # Referrer breakdown
         referrer_breakdown = (
             clicks.values("referrer")
             .annotate(count=Count("id"))

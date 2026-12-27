@@ -21,10 +21,13 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+
     'apps.users',
     'apps.links',
     'apps.analytics',
+
     'rest_framework',
+    'drf_spectacular',
     'rest_framework.authtoken',
     'rest_framework_simplejwt.token_blacklist',
 ]
@@ -61,10 +64,30 @@ WSGI_APPLICATION = 'config.wsgi.application'
 ASGI_APPLICATION = 'config.asgi.application'
 
 AUTH_PASSWORD_VALIDATORS = [
-    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+    {
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'UserAttributeSimilarityValidator'
+        )
+    },
+    {
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'MinimumLengthValidator'
+        )
+    },
+    {
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'CommonPasswordValidator'
+        )
+    },
+    {
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'NumericPasswordValidator'
+        )
+    },
 ]
 
 LANGUAGE_CODE = 'en-us'
@@ -92,8 +115,11 @@ REST_FRAMEWORK = {
         'anon': '30/min',
         'user': '120/min',
     },
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'DEFAULT_PAGINATION_CLASS': (
+        'rest_framework.pagination.PageNumberPagination'
+    ),
     'PAGE_SIZE': 5,
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
 SIMPLE_JWT = {
@@ -104,8 +130,29 @@ SIMPLE_JWT = {
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
+# LinkPulse domains used to prevent self-redirect links.
 LINKPULSE_PUBLIC_DOMAINS = [
     domain.strip().lower()
-    for domain in os.getenv("LINKPULSE_PUBLIC_DOMAINS", "").split(",")
+    for domain in os.getenv('LINKPULSE_PUBLIC_DOMAINS', '').split(',')
     if domain.strip()
 ]
+
+# Swagger and OpenAPI documentation configuration.
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'LinkPulse API',
+    'DESCRIPTION': """
+    LinkPulse is a URL shortening platform.
+
+    Users can register, authenticate, create and manage shortened links,
+    customize short codes, set expiration dates and click limits,
+    and view link analytics.
+
+    Authentication uses JWT Bearer tokens.
+    """,
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SWAGGER_UI_SETTINGS': {
+        'deepLinking': True,
+        'persistAuthorization': True,
+    },
+}

@@ -1,34 +1,95 @@
+
 from django.contrib import admin
 from django.urls import path, include
 from django.http import JsonResponse
-def health_check(request):
-    return JsonResponse({"status": "ok"})
+from django.db import DatabaseError, connection
+
+from drf_spectacular.views import (
+    SpectacularAPIView,
+    SpectacularSwaggerView,
+    SpectacularRedocView,
+)
 
 from apps.links.views import redirect_short_link
 
 
-def api_root(request):
-    """Simple health-check endpoint for the backend."""
+def health_check(request):
+    """Check whether the application and database are available."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+
+    except DatabaseError:
+        return JsonResponse(
+            {
+                "service": "LinkPulse API",
+                "status": "error",
+                "database": "unavailable",
+            },
+            status=503,
+        )
+
     return JsonResponse({
-        'service': 'ShortMetric API',
-        'status': 'ok',
-        'version': '1.0',
-        'endpoints': {
-            'auth': '/api/auth/',
-            'links': '/api/links/',
-            'analytics': '/api/analytics/',
-            'admin': '/admin/',
+        "service": "LinkPulse API",
+        "status": "ok",
+        "database": "connected",
+    })
+
+
+def api_root(request):
+    """Return API information and available endpoint locations."""
+    return JsonResponse({
+        "service": "LinkPulse API",
+        "status": "ok",
+        "version": "1.0.0",
+        "endpoints": {
+            "auth": "/api/auth/",
+            "links": "/api/links/",
+            "analytics": "/api/analytics/",
+            "health": "/api/health/",
+            "schema": "/api/schema/",
+            "swagger": "/api/docs/",
+            "redoc": "/api/redoc/",
+            "admin": "/admin/",
         },
     })
 
 
 urlpatterns = [
-    path('', api_root, name='api-root'),
-    path('admin/', admin.site.urls),
-    path('api/auth/', include('apps.users.urls')),
-    path('api/links/', include('apps.links.urls')),
-    path('api/analytics/', include('apps.analytics.urls')),
-    path('api/health/', health_check, name='health-check'),
-    path('<str:short_code>', redirect_short_link, name='short-link-redirect'),
-    path('<str:short_code>/', redirect_short_link, name='short-link-redirect-legacy'),
+    path("", api_root, name="api-root"),
+
+    path("admin/", admin.site.urls),
+
+    path("api/auth/", include("apps.users.urls")),
+    path("api/links/", include("apps.links.urls")),
+    path("api/analytics/", include("apps.analytics.urls")),
+
+    path("api/health/", health_check, name="health-check"),
+
+    path(
+        "api/schema/",
+        SpectacularAPIView.as_view(),
+        name="schema",
+    ),
+    path(
+        "api/docs/",
+        SpectacularSwaggerView.as_view(url_name="schema"),
+        name="swagger-ui",
+    ),
+    path(
+        "api/redoc/",
+        SpectacularRedocView.as_view(url_name="schema"),
+        name="redoc",
+    ),
+
+    path(
+        "<str:short_code>/",
+        redirect_short_link,
+        name="short-link-redirect",
+    ),
+    path(
+        "<str:short_code>",
+        redirect_short_link,
+        name="short-link-redirect-legacy",
+    ),
 ]

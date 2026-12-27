@@ -1,5 +1,6 @@
 Django>=5.2.20,<5.3
 djangorestframework
 djangorestframework-simplejwt==5.5.1
+drf-spectacular==0.30.0
 python-dotenv
 argon2-cffi
