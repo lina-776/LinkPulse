@@ -1,0 +1,69 @@
+﻿@startuml
+title LinkPulse - Short Link Redirection Sequence
+
+autonumber
+
+actor Visitor
+participant "Browser" as Browser
+participant "Django URL Router" as Router
+participant "redirect_short_link" as RedirectView
+database "Database" as DB
+
+Visitor -> Browser: Open short URL
+Browser -> Router: GET /{short_code}/
+Router -> RedirectView: Call redirect view
+
+RedirectView -> DB: Find Link by short_code
+
+alt Link does not exist
+    DB --> RedirectView: No matching link
+    RedirectView --> Browser: 404 Not Found
+
+else Link exists
+    DB --> RedirectView: Link information
+
+    group Atomic eligibility check
+        RedirectView -> DB: Conditional UPDATE:\nactive, not expired,\nbelow click limit
+
+        alt Link is not eligible
+            DB --> RedirectView: Zero rows updated
+            RedirectView -> DB: Reload current Link state
+            DB --> RedirectView: Current Link state
+
+            alt Link is inactive
+                RedirectView --> Browser: 404 Not Found
+            else Link is expired or click limit reached
+                RedirectView --> Browser: 410 Gone
+            end
+
+        else Link is eligible
+            DB --> RedirectView: click_count incremented
+
+            RedirectView -> RedirectView: Validate referrer\nand process User-Agent
+
+            RedirectView -> DB: INSERT Click record
+            note right of DB
+                Click information includes:
+                - clicked_at
+                - referrer
+                - user_agent
+                - browser
+                - device_category
+                - operating_system
+            end note
+
+            DB --> RedirectView: Click saved
+
+            note over RedirectView, DB
+                Counter update and Click creation
+                happen within the same transaction.
+                Click recording is synchronous.
+            end note
+
+            RedirectView --> Browser: 302 Redirect\nLocation: original_url
+            Browser -> Visitor: Open destination website
+        end
+    end
+end
+
+@enduml
