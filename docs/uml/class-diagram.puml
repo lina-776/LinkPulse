@@ -1,0 +1,67 @@
+﻿@startuml
+title LinkPulse - Class Diagram
+
+skinparam classAttributeIconSize 0
+
+class "Django User" as User <<AUTH_USER_MODEL>> {
+    +id: integer
+    +username: string
+    +email: string
+    +password: string
+}
+
+class Profile {
+    +id: integer
+    +bio: text
+    +created_at: datetime
+    +updated_at: datetime
+}
+
+class Link {
+    +id: integer
+    +original_url: URL
+    +short_code: string
+    +is_active: boolean
+    +expires_at: datetime?
+    +max_clicks: integer?
+    +click_count: integer
+    +created_at: datetime
+    +updated_at: datetime
+    --
+    +is_expired(): boolean
+    +is_exhausted(): boolean
+}
+
+class Click {
+    +id: integer
+    +clicked_at: datetime
+    +referrer: URL?
+    +user_agent: string
+    +browser: string
+    +device_category: string
+    +operating_system: string
+}
+
+User "1" *-- "0..1" Profile : has
+User "1" *-- "0..*" Link : owns
+Link "1" *-- "0..*" Click : records
+
+note right of Link
+    short_code is globally unique.
+    Automatically generated codes
+    use six Base62 characters.
+
+    max_clicks and expires_at
+    are optional.
+
+    Automatic code generation uses
+    the module-level helper:
+    generate_short_code()
+end note
+
+note bottom of Click
+    Each Click belongs to exactly
+    one Link.
+end note
+
+@enduml

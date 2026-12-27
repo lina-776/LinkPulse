@@ -1,0 +1,60 @@
+﻿@startuml
+title LinkPulse - Use Case Diagram
+
+left to right direction
+skinparam packageStyle rectangle
+
+actor Visitor
+actor "Authenticated User" as AuthUser
+
+AuthUser --|> Visitor
+
+rectangle "LinkPulse Backend" {
+    usecase "Register Account" as Register
+    usecase "Log In" as Login
+    usecase "Open Short Link" as Redirect
+    usecase "Record Click" as RecordClick
+
+    usecase "Refresh Token" as Refresh
+    usecase "Log Out" as Logout
+    usecase "View Profile" as ViewProfile
+    usecase "Update Profile" as UpdateProfile
+    usecase "Change Password" as ChangePassword
+
+    usecase "Create Short Link" as CreateLink
+    usecase "List My Links" as ListLinks
+    usecase "View Link Details" as ViewLink
+    usecase "Edit My Link" as EditLink
+    usecase "Delete My Link" as DeleteLink
+
+    usecase "View Dashboard Analytics" as Dashboard
+    usecase "View Link Analytics" as LinkAnalytics
+}
+
+Visitor --> Register
+Visitor --> Login
+Visitor --> Redirect
+
+Redirect ..> RecordClick : <<include>>
+
+AuthUser --> Refresh
+AuthUser --> Logout
+AuthUser --> ViewProfile
+AuthUser --> UpdateProfile
+AuthUser --> ChangePassword
+
+AuthUser --> CreateLink
+AuthUser --> ListLinks
+AuthUser --> ViewLink
+AuthUser --> EditLink
+AuthUser --> DeleteLink
+
+AuthUser --> Dashboard
+AuthUser --> LinkAnalytics
+
+note bottom of RecordClick
+    Clicks are currently recorded
+    synchronously during redirection.
+end note
+
+@enduml
