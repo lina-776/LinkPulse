@@ -5,6 +5,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import override_settings
 from django.utils import timezone
 
@@ -315,54 +316,84 @@ class LinkURLValidationTests(APITestCase):
     def test_valid_https_url_is_accepted(self):
         response = self.create_link("https://example.com/page")
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_201_CREATED,
+        )
 
     def test_valid_http_url_is_accepted(self):
         response = self.create_link("http://example.org")
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_201_CREATED,
+        )
 
     def test_javascript_url_is_rejected(self):
         response = self.create_link("javascript:alert(1)")
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
     def test_ftp_url_is_rejected(self):
         response = self.create_link("ftp://example.com/file")
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
     def test_localhost_is_rejected(self):
         response = self.create_link("http://localhost:8000")
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
     def test_private_ipv4_is_rejected(self):
         response = self.create_link("http://192.168.1.1")
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
     def test_loopback_ipv4_is_rejected(self):
         response = self.create_link("http://127.0.0.1")
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
     def test_loopback_ipv6_is_rejected(self):
         response = self.create_link("http://[::1]")
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
     def test_url_without_hostname_is_rejected(self):
         response = self.create_link("https:///page")
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
     def test_url_with_credentials_is_rejected(self):
         response = self.create_link(
             "https://username:password@example.com"
         )
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
     def test_linkpulse_domain_is_rejected(self):
         with override_settings(
@@ -372,7 +403,10 @@ class LinkURLValidationTests(APITestCase):
                 "https://linkpulse.example.com/dashboard"
             )
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
 
 
 class LinkClickLimitTests(APITestCase):
@@ -481,7 +515,11 @@ class HealthAndDocumentationTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
 
-        self.assertEqual(response.json()["service"], "LinkPulse API")
+        self.assertEqual(
+            response.json()["service"],
+            "LinkPulse API",
+        )
+
         self.assertEqual(response.json()["status"], "ok")
         self.assertEqual(response.json()["database"], "connected")
 
@@ -550,6 +588,7 @@ class RedirectSecurityTests(APITestCase):
         self.link.refresh_from_db()
 
         self.assertEqual(self.link.click_count, 0)
+
         self.assertEqual(
             Click.objects.filter(link=self.link).count(),
             0,
@@ -628,3 +667,44 @@ class RedirectSecurityTests(APITestCase):
 
         self.assertEqual(click.user_agent, "")
         self.assertEqual(click.browser, "Unknown")
+
+
+class RedirectThrottleTests(APITestCase):
+
+    def setUp(self):
+        cache.clear()
+
+        self.user = User.objects.create_user(
+            username="throttleowner",
+            password="test-password-123",
+        )
+
+        self.link = Link.objects.create(
+            user=self.user,
+            original_url="https://example.com/throttle-test",
+            short_code="throttle1",
+        )
+
+    @patch(
+        "apps.links.throttles.RedirectAnonRateThrottle.THROTTLE_RATES",
+        {"redirect": "2/min"},
+    )
+    def test_anonymous_redirect_requests_are_rate_limited(self):
+        first_response = self.client.get("/throttle1/")
+        second_response = self.client.get("/throttle1/")
+        third_response = self.client.get("/throttle1/")
+
+        self.assertEqual(first_response.status_code, 302)
+        self.assertEqual(second_response.status_code, 302)
+        self.assertEqual(third_response.status_code, 429)
+
+        self.assertIn("Retry-After", third_response.headers)
+
+        self.link.refresh_from_db()
+
+        self.assertEqual(self.link.click_count, 2)
+
+        self.assertEqual(
+            Click.objects.filter(link=self.link).count(),
+            2,
+        )

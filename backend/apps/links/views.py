@@ -1,4 +1,10 @@
-﻿
+﻿from math import ceil
+
+from apps.links.throttles import (
+    RedirectAnonRateThrottle,
+    RedirectThrottleScope,
+)
+
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -141,6 +147,22 @@ def redirect_short_link(request, short_code):
     Only GET requests are accepted. Successful redirects increment
     the click counter atomically and record one Click entry.
     """
+
+        # Apply the dedicated anonymous redirect throttle.
+    throttle = RedirectAnonRateThrottle()
+
+    if not throttle.allow_request(request, RedirectThrottleScope):
+        response = HttpResponse(
+            "Too many redirect requests. Please try again later.",
+            status=429,
+        )
+
+        wait = throttle.wait()
+
+        if wait is not None:
+            response["Retry-After"] = str(ceil(wait))
+
+        return response
 
     link = get_object_or_404(
         Link,

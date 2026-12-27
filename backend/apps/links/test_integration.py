@@ -1,5 +1,7 @@
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -99,7 +101,6 @@ class LinkPulseWorkflowIntegrationTests(APITestCase):
 
         # 6. Verify that the click was recorded.
         link = Link.objects.get(id=link_id)
-
         link.refresh_from_db()
 
         self.assertEqual(link.click_count, 1)
@@ -146,5 +147,118 @@ class LinkPulseWorkflowIntegrationTests(APITestCase):
 
         self.assertEqual(
             link_analytics_response.data["total_clicks"],
+            1,
+        )
+
+    def register_and_authenticate(self, username):
+        """Register a user and authenticate subsequent requests."""
+
+        response = self.client.post(
+            "/api/auth/register/",
+            {
+                "username": username,
+                "email": f"{username}@example.com",
+                "password": "Very!StrongPass2026",
+                "password2": "Very!StrongPass2026",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_201_CREATED,
+        )
+
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {response.data['access']}"
+        )
+
+    def test_expired_link_returns_410_without_recording_click(self):
+        # 1. Register and authenticate a user.
+        self.register_and_authenticate("expiredintegration")
+
+        # 2. Create a link that has already expired.
+        create_response = self.client.post(
+            "/api/links/",
+            {
+                "original_url": "https://example.com/expired",
+                "short_code": "expiredtest",
+                "expires_at": (
+                    timezone.now() - timedelta(minutes=5)
+                ).isoformat(),
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            create_response.status_code,
+            status.HTTP_201_CREATED,
+        )
+
+        link = Link.objects.get(id=create_response.data["id"])
+
+        # 3. Attempt to open the expired link.
+        redirect_response = self.client.get("/expiredtest/")
+
+        self.assertEqual(
+            redirect_response.status_code,
+            status.HTTP_410_GONE,
+        )
+
+        # 4. Confirm that the rejected request did not count as a click.
+        link.refresh_from_db()
+
+        self.assertEqual(link.click_count, 0)
+
+        self.assertEqual(
+            Click.objects.filter(link=link).count(),
+            0,
+        )
+
+    def test_exhausted_link_returns_410_without_extra_click(self):
+        # 1. Register and authenticate a user.
+        self.register_and_authenticate("quotaintegration")
+
+        # 2. Create a link that allows only one click.
+        create_response = self.client.post(
+            "/api/links/",
+            {
+                "original_url": "https://example.com/quota",
+                "short_code": "quotatest",
+                "max_clicks": 1,
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            create_response.status_code,
+            status.HTTP_201_CREATED,
+        )
+
+        link = Link.objects.get(id=create_response.data["id"])
+
+        # 3. First request should succeed.
+        first_response = self.client.get("/quotatest/")
+
+        self.assertEqual(
+            first_response.status_code,
+            status.HTTP_302_FOUND,
+        )
+
+        # 4. Second request should be rejected.
+        second_response = self.client.get("/quotatest/")
+
+        self.assertEqual(
+            second_response.status_code,
+            status.HTTP_410_GONE,
+        )
+
+        # 5. Verify that no extra click was recorded.
+        link.refresh_from_db()
+
+        self.assertEqual(link.click_count, 1)
+
+        self.assertEqual(
+            Click.objects.filter(link=link).count(),
             1,
         )
