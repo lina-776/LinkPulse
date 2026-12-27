@@ -1,4 +1,5 @@
-﻿@startuml
+﻿
+@startuml
 title LinkPulse - Short Link Redirection Sequence
 
 autonumber
@@ -7,59 +8,105 @@ actor Visitor
 participant "Browser" as Browser
 participant "Django URL Router" as Router
 participant "redirect_short_link" as RedirectView
+participant "Redirect Anonymous Throttle" as Throttle
 database "Database" as DB
 
 Visitor -> Browser: Open short URL
 Browser -> Router: GET /{short_code}/
 Router -> RedirectView: Call redirect view
 
-RedirectView -> DB: Find Link by short_code
+note right of RedirectView
+  Only GET requests are accepted.
+  Redirect responses are not cached.
+end note
 
-alt Link does not exist
-    DB --> RedirectView: No matching link
-    RedirectView --> Browser: 404 Not Found
+RedirectView -> Throttle: Check anonymous redirect rate
 
-else Link exists
-    DB --> RedirectView: Link information
+alt Rate limit exceeded
+    Throttle --> RedirectView: Request rejected
+    RedirectView --> Browser: 429 Too Many Requests
+    Browser --> Visitor: Display rate-limit response
 
-    group Atomic eligibility check
-        RedirectView -> DB: Conditional UPDATE:\nactive, not expired,\nbelow click limit
+else Request within rate limit
+    Throttle --> RedirectView: Request allowed
 
-        alt Link is not eligible
-            DB --> RedirectView: Zero rows updated
-            RedirectView -> DB: Reload current Link state
-            DB --> RedirectView: Current Link state
+    RedirectView -> DB: Find Link by short_code
 
-            alt Link is inactive
-                RedirectView --> Browser: 404 Not Found
-            else Link is expired or click limit reached
-                RedirectView --> Browser: 410 Gone
-            end
+    alt Link does not exist
+        DB --> RedirectView: No matching Link
+        RedirectView --> Browser: 404 Not Found
 
-        else Link is eligible
-            DB --> RedirectView: click_count incremented
+    else Link exists
+        DB --> RedirectView: Link information
 
-            RedirectView -> RedirectView: Validate referrer\nand process User-Agent
+        RedirectView -> RedirectView: Read and sanitize User-Agent
+        RedirectView -> RedirectView: Validate HTTP Referer
+        RedirectView -> RedirectView: Parse browser, device and OS
 
-            RedirectView -> DB: INSERT Click record
+        note right of RedirectView
+          User-Agent and referrer processing
+          happens before the transaction.
+        end note
+
+        group Atomic eligibility and click recording
+            RedirectView -> DB: BEGIN transaction
+
+            RedirectView -> DB: Conditional UPDATE Link
             note right of DB
-                Click information includes:
-                - clicked_at
-                - referrer
-                - user_agent
-                - browser
-                - device_category
-                - operating_system
+              Increment click_count by 1 only if:
+              - is_active = true
+              - expires_at is NULL or in the future
+              - max_clicks is NULL or
+                click_count < max_clicks
             end note
 
-            DB --> RedirectView: Click saved
+            alt No eligible row updated
+                DB --> RedirectView: Zero rows updated
+                RedirectView -> DB: Reload Link eligibility fields
+                DB --> RedirectView: Current Link state
 
-            note over RedirectView, DB
-                Counter update and Click creation
-                happen within the same transaction.
-                Click recording is synchronous.
-            end note
+                alt Link is inactive
+                    RedirectView --> Browser: 404 Not Found
 
+                else Link has expired
+                    RedirectView --> Browser: 410 Gone
+
+                else Click quota is exhausted
+                    RedirectView --> Browser: 410 Gone
+                end
+
+                note over RedirectView, DB
+                  No successful click is recorded.
+                  The click counter is not incremented.
+                end note
+
+            else Eligible Link updated
+                DB --> RedirectView: One row updated
+                note right of RedirectView
+                  click_count has already been
+                  incremented by the conditional UPDATE.
+                  No second increment is performed.
+                end note
+
+                RedirectView -> DB: INSERT Click record
+                note right of DB
+                  Click fields:
+                  - link
+                  - clicked_at
+                  - referrer
+                  - user_agent
+                  - browser
+                  - device_category
+                  - operating_system
+                end note
+
+                DB --> RedirectView: Click saved
+
+                RedirectView -> DB: COMMIT transaction
+            end
+        end
+
+        alt Eligible Link
             RedirectView --> Browser: 302 Redirect\nLocation: original_url
             Browser -> Visitor: Open destination website
         end

@@ -1,0 +1,99 @@
+﻿
+@startuml
+title LinkPulse - Short Link State-Transition Diagram
+
+hide empty description
+skinparam shadowing false
+
+skinparam state {
+    BackgroundColor White
+    BorderColor #334155
+    ArrowColor #475569
+}
+
+[*] --> Created : Validated creation request
+
+Created --> Evaluate : Link saved
+
+state "Evaluate Link Eligibility" as Evaluate <<choice>>
+
+Evaluate --> Disabled : [is_active = false]
+Evaluate --> Expired : [is_active and expires_at <= now]
+Evaluate --> Exhausted : [is_active and not expired\nand max_clicks reached]
+Evaluate --> Active : [is_active and not expired\nand quota remains]
+
+Active --> Disabled : Owner disables link\nis_active = false
+
+Active --> Expired : Expiration time reached\nnow >= expires_at
+
+Active --> Exhausted : Final accepted click\nclick_count >= max_clicks\n[not expired]
+
+Active --> Evaluate : Owner updates expiry or quota
+
+Disabled --> Evaluate : Owner re-enables link\nis_active = true
+
+Expired --> Evaluate : Owner extends or removes expiry\nor updates quota
+
+Exhausted --> Evaluate : Owner increases or removes\nmaximum click limit
+
+Expired --> Disabled : Owner manually disables link
+
+Exhausted --> Disabled : Owner manually disables link
+
+Active --> Deleted : Owner deletes link
+Disabled --> Deleted : Owner deletes link
+Expired --> Deleted : Owner deletes link
+Exhausted --> Deleted : Owner deletes link
+
+Deleted --> [*]
+
+note right of Evaluate
+  States are derived from existing
+  database fields, not a separate
+  status column.
+
+  Redirect eligibility priority:
+
+  1. is_active = false
+     -> Disabled / HTTP 404
+
+  2. Expired
+     -> HTTP 410
+
+  3. Click quota exhausted
+     -> HTTP 410
+
+  4. Otherwise
+     -> Active / HTTP 302
+end note
+
+note right of Active
+  An active link satisfies:
+
+  - is_active = true
+  - expires_at is NULL or in the future
+  - max_clicks is NULL or
+    click_count < max_clicks
+
+  The final permitted click still
+  receives HTTP 302.
+
+  The next request receives HTTP 410
+  when the quota is exhausted.
+end note
+
+note bottom of Disabled
+  A disabled link remains Disabled
+  even if its expiry date passes
+  or its quota becomes exhausted.
+
+  Its redirect response remains 404
+  until it is re-enabled.
+end note
+
+note bottom of Deleted
+  The Link record is removed
+  from the database.
+end note
+
+@enduml
