@@ -116,7 +116,7 @@ class LinkTests(APITestCase):
             1
         )
 
-    def test_expired_link_returns_404(self):
+    def test_expired_link_returns_410(self):
         link = Link.objects.create(
             user=self.user,
             original_url='https://example.com/expired',
@@ -126,7 +126,7 @@ class LinkTests(APITestCase):
 
         response = self.client.get('/expired1/')
 
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 410)
 
         self.assertEqual(
             Click.objects.filter(link=link).count(),
@@ -357,3 +357,99 @@ class LinkURLValidationTests(APITestCase):
             )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class LinkClickLimitTests(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="clicklimituser",
+            password="password123",
+        )
+
+        token = str(
+            RefreshToken.for_user(self.user).access_token
+        )
+
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {token}"
+        )
+
+    def test_link_allows_only_maximum_number_of_clicks(self):
+        link = Link.objects.create(
+            user=self.user,
+            original_url="https://example.com/limited",
+            short_code="limited1",
+            max_clicks=2,
+        )
+
+        first_response = self.client.get("/limited1/")
+        second_response = self.client.get("/limited1/")
+        third_response = self.client.get("/limited1/")
+
+        self.assertEqual(first_response.status_code, 302)
+        self.assertEqual(second_response.status_code, 302)
+        self.assertEqual(third_response.status_code, 410)
+
+        link.refresh_from_db()
+
+        self.assertEqual(link.click_count, 2)
+        self.assertEqual(
+            Click.objects.filter(link=link).count(),
+            2,
+        )
+
+    def test_link_without_maximum_allows_multiple_clicks(self):
+        link = Link.objects.create(
+            user=self.user,
+            original_url="https://example.com/unlimited",
+            short_code="unlimit1",
+        )
+
+        for _ in range(3):
+            response = self.client.get("/unlimit1/")
+            self.assertEqual(response.status_code, 302)
+
+        link.refresh_from_db()
+
+        self.assertEqual(link.click_count, 3)
+        self.assertEqual(
+            Click.objects.filter(link=link).count(),
+            3,
+        )
+
+    def test_zero_max_clicks_is_rejected(self):
+        response = self.client.post(
+            "/api/links/",
+            {
+                "original_url": "https://example.com/zero-limit",
+                "max_clicks": 0,
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_exhausted_link_does_not_record_an_extra_click(self):
+        link = Link.objects.create(
+            user=self.user,
+            original_url="https://example.com/exhausted",
+            short_code="exhaust1",
+            max_clicks=1,
+            click_count=1,
+        )
+
+        response = self.client.get("/exhaust1/")
+
+        self.assertEqual(response.status_code, 410)
+
+        link.refresh_from_db()
+
+        self.assertEqual(link.click_count, 1)
+        self.assertEqual(
+            Click.objects.filter(link=link).count(),
+            0,
+        )
