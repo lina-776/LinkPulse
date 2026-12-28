@@ -65,6 +65,20 @@ urlpatterns = [
     path("api/analytics/", include("apps.analytics.urls")),
 
     path("api/health/", health_check, name="health-check"),
+    # Root-level aliases required by the project specification.
+    path("health", health_check, name="health-check-root"),
+    path("health/", health_check, name="health-check-root-slash"),
+
+    path(
+        "docs",
+        SpectacularSwaggerView.as_view(url_name="schema"),
+        name="swagger-ui-root",
+    ),
+    path(
+        "docs/",
+        SpectacularSwaggerView.as_view(url_name="schema"),
+        name="swagger-ui-root-slash",
+    ),
 
     path(
         "api/schema/",
