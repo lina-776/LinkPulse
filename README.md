@@ -1,18 +1,18 @@
 # LinkPulse
 
-**LinkPulse** is a Génie Logiciel (GL) project that aims to develop a secure URL-shortening platform where users can create, customize, and manage short links, generate QR codes, and monitor link performance through analytics.
+[![LinkPulse CI](https://github.com/lina-776/LinkPulse/actions/workflows/ci.yml/badge.svg)](https://github.com/lina-776/LinkPulse/actions/workflows/ci.yml)
 
-The project consists of a React frontend and a Django REST Framework backend.
+**LinkPulse** is a secure URL-shortening and link-analytics platform developed as a Software Engineering project. It enables users to create, customize, and manage short URLs while monitoring link performance through click tracking and analytics.
 
-> **Project status:** This documentation reflects the implementation currently available in the repository. Features, setup instructions, and architecture may change as the team merges additional contributions.
-
----
+The project follows a client-server architecture consisting of a React frontend and a Django REST Framework backend.
 
 ## Table of Contents
 
 - [Features](#features)
 - [Technology Stack](#technology-stack)
-- [Project Architecture](#project-architecture)
+- [System Architecture](#system-architecture)
+  - [Backend Applications](#backend-applications)
+  - [Services Layer](#services-layer)
 - [Repository Structure](#repository-structure)
 - [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
@@ -20,43 +20,59 @@ The project consists of a React frontend and a Django REST Framework backend.
   - [Frontend Setup](#frontend-setup)
 - [Environment Variables](#environment-variables)
 - [API Documentation](#api-documentation)
-- [Running Tests](#running-tests)
+- [Testing and Code Quality](#testing-and-code-quality)
+- [CI/CD Pipeline](#cicd-pipeline)
 - [UML Documentation](#uml-documentation)
 - [Project Documentation](#project-documentation)
-- [Development Status](#development-status)
+- [Team Responsibilities](#team-responsibilities)
+- [Project Status](#project-status)
 
 ---
 
 ## Features
 
-### Backend capabilities currently implemented
+### Authentication and User Management
 
-- User registration, login, logout, and JWT authentication.
-- User profile management and password changes.
-- Short-link creation with automatically generated or custom aliases.
-- Link listing, retrieval, updating, and deletion.
-- URL validation and duplicate short-code protection.
-- Link expiration and maximum-click limits.
-- HTTP redirection with click tracking.
-- Dashboard and individual-link analytics endpoints.
-- API documentation through Swagger UI and ReDoc.
-- Health-check endpoint.
+- User registration and authentication.
+- JWT access and refresh tokens.
+- Token rotation and refresh-token blacklisting.
+- User profile management.
+- Password changes with validation.
+- Protected endpoints and user-specific resource access.
+
+### URL Shortening and Link Management
+
+- Automatic six-character Base62 short-code generation.
+- Custom short aliases.
+- Link creation, retrieval, updating, and deletion.
+- Destination URL validation.
+- Protection against unsafe URLs and redirect loops.
+- Duplicate alias and short-code protection.
+- Link expiration by date.
+- Maximum-click limits.
+
+### Redirection and Click Tracking
+
+- HTTP 302 redirection.
+- HTTP 404 responses for unknown or inactive links.
+- HTTP 410 responses for expired or exhausted links.
+- Atomic click-quota enforcement.
+- Click recording and tracking.
+- Anonymous redirect rate limiting.
+
+### Analytics
+
+- Dashboard analytics.
+- Individual link analytics.
+- Click records associated with shortened links.
+
+Click counters and click records are currently updated synchronously as part of the redirect transaction.
 
 ### Frontend
 
-The frontend is built with React and includes source code for authentication, dashboard, link management, analytics, and profile pages.
+The React frontend contains application areas for authentication, dashboard, link management, analytics, and user profiles.
 
-Frontend functionality and its integration with the backend may evolve as development continues.
-
-### Project goals
-
-The overall project aims to provide:
-
-- Customizable short URLs.
-- QR code generation.
-- Link performance monitoring.
-- Analytics and visualization.
-- A responsive and user-friendly interface.
+The frontend technology stack includes QR-code generation support.
 
 ---
 
@@ -72,52 +88,89 @@ The overall project aims to provide:
 | QR codes | qrcode.react |
 | Icons | Lucide React |
 | Styling | Tailwind CSS |
-| Backend | Python, Django |
-| API | Django REST Framework |
+| Backend | Python, Django 5.2 |
+| REST API | Django REST Framework |
 | Authentication | Simple JWT |
 | Development database | SQLite |
 | Production database | PostgreSQL |
-| API documentation | drf-spectacular |
+| ORM | Django ORM |
+| API documentation | drf-spectacular, OpenAPI |
+| Password hashing | Argon2 |
+| Static-file serving | WhiteNoise |
+| Application server | Gunicorn |
+| Backend testing | pytest, pytest-django |
+| Backend formatting | Black |
+| Backend linting | Ruff |
 | Frontend testing | Vitest, Testing Library |
+| CI/CD | GitHub Actions |
 
 ---
 
-## Project Architecture
+## System Architecture
 
-LinkPulse follows a frontend/backend architecture.
+LinkPulse follows a client-server architecture with a layered backend structure.
 
 ```text
-                 USER
-                   |
-                   v
-          REACT FRONTEND
-             (Vite)
-                   |
-                   | HTTP / REST API
-                   v
-          DJANGO REST API
-                   |
-          +--------+--------+
-          |        |        |
-          v        v        v
-        USERS    LINKS   ANALYTICS
-          |        |        |
-          +--------+--------+
-                   |
-                   v
-                DATABASE
-             SQLite / PostgreSQL
+                    USER
+                      |
+                      v
+               REACT FRONTEND
+                 (Vite)
+                      |
+                      | HTTP / REST API
+                      v
+             DJANGO REST FRAMEWORK
+                      |
+               API / VIEW LAYER
+                      |
+              SERVICES LAYER
+                      |
+          +-----------+-----------+
+          |           |           |
+          v           v           v
+        USERS       LINKS     ANALYTICS
+          |           |           |
+          +-----------+-----------+
+                      |
+                      v
+                 DJANGO ORM
+                      |
+                      v
+             DATABASE LAYER
+               SQLite / PostgreSQL
 ```
 
-### Main backend applications
+### Backend Applications
+
+The Django backend is organized into three main applications:
 
 | Application | Responsibility |
 |---|---|
-| users | Authentication, profiles, and password management |
-| links | URL shortening, link management, and redirection |
-| analytics | Click records and analytics endpoints |
+| `users` | User registration, authentication, JWT management, profiles, and password management |
+| `links` | URL shortening, destination validation, link management, and redirection |
+| `analytics` | Click records, dashboard analytics, and individual-link analytics |
 
-The current redirect implementation updates the click counter and records click information synchronously within a database transaction. This workflow may evolve when additional analytics processing is integrated.
+### Services Layer
+
+The links application separates business logic from API views and serializers through dedicated service modules.
+
+| Service | Responsibility |
+|---|---|
+| `link_management.py` | Link ownership, filtering, searching, creation, and custom alias validation |
+| `redirect.py` | Redirect eligibility, safe referrer handling, and atomic click processing |
+| `short_code.py` | Random Base62 short-code generation |
+| `url_validation.py` | Destination URL validation and protection against unsafe destinations |
+
+This separation keeps business logic reusable and makes the application easier to maintain and test.
+
+### Database
+
+The backend uses Django ORM for database access.
+
+- SQLite is used for local development.
+- PostgreSQL is used for production configuration and concurrency testing.
+- Database migrations manage schema changes.
+- Database indexes support frequently queried fields and relationships.
 
 ---
 
@@ -126,10 +179,22 @@ The current redirect implementation updates the click counter and records click 
 ```text
 LinkPulse/
 |
+|-- .github/
+|   |-- workflows/
+|       |-- ci.yml
+|
 |-- backend/
 |   |-- apps/
 |   |   |-- users/
 |   |   |-- links/
+|   |   |   |-- services/
+|   |   |   |-- management/
+|   |   |   |-- migrations/
+|   |   |   |-- tests.py
+|   |   |   |-- test_business_logic.py
+|   |   |   |-- test_integration.py
+|   |   |   |-- test_concurrency.py
+|   |   |
 |   |   |-- analytics/
 |   |
 |   |-- config/
@@ -140,7 +205,18 @@ LinkPulse/
 |   |   |
 |   |   |-- urls.py
 |   |
+|   |-- docs/
+|   |   |-- api-integration.md
+|   |
 |   |-- requirements/
+|   |   |-- base.txt
+|   |   |-- development.txt
+|   |   |-- production.txt
+|   |
+|   |-- pytest.ini
+|   |-- pyproject.toml
+|   |-- Procfile
+|   |-- build.sh
 |   |-- manage.py
 |   |-- README.md
 |
@@ -167,8 +243,10 @@ LinkPulse/
 |       |-- README.md
 |       |-- use-case.puml
 |       |-- class-diagram.puml
-|       |-- link-creation-sequence.puml
 |       |-- redirection-sequence.puml
+|       |-- link-state-transition.puml
+|       |-- link-validation-activity.puml
+|       |-- deployment-diagram.puml
 |
 |-- .env.example
 |-- .gitignore
@@ -181,11 +259,13 @@ LinkPulse/
 
 ### Prerequisites
 
-Install the following before running the project:
+Install the following tools:
 
-- Python
-- Node.js and npm
-- Git
+- Python 3.11 or later.
+- Node.js and npm.
+- Git.
+
+PostgreSQL is required for production configuration and PostgreSQL-specific concurrency testing. SQLite is used by default for local backend development.
 
 ### Backend Setup
 
@@ -202,11 +282,13 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-**3. Install backend dependencies.**
+**3. Install development dependencies.**
 
 ```powershell
-pip install -r requirements/development.txt
+python -m pip install -r requirements/development.txt
 ```
+
+Development dependencies include pytest, pytest-django, Black, and Ruff.
 
 **4. Configure environment variables.**
 
@@ -217,22 +299,22 @@ cd ..
 Copy-Item .env.example .env
 ```
 
-Open `.env` and replace the Django secret key placeholder with a secure development secret.
+Configure the required development environment variables in `.env`, including a suitable Django secret key.
 
 **5. Apply database migrations.**
 
 ```powershell
 cd backend
-python manage.py migrate
+python manage.py migrate --settings=config.settings.development
 ```
 
 **6. Start the backend server.**
 
 ```powershell
-python manage.py runserver
+python manage.py runserver --settings=config.settings.development
 ```
 
-The backend API will be available at:
+The backend API is available at:
 
 `http://127.0.0.1:8000/`
 
@@ -264,11 +346,11 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-The frontend will be available at:
+The frontend is available at:
 
 `http://localhost:5173/`
 
-The Vite development configuration proxies API and static-file requests to the Django server at `http://127.0.0.1:8000`.
+The Vite development configuration proxies API and static-file requests to the Django development server.
 
 Keep both development servers running while using the application.
 
@@ -282,14 +364,14 @@ The root `.env.example` contains the backend environment configuration.
 
 | Variable | Description |
 |---|---|
-| DJANGO_SECRET_KEY | Django secret key |
-| DJANGO_ALLOWED_HOSTS | Allowed hostnames |
-| DATABASE_URL | Production database connection URL |
-| LINKPULSE_PUBLIC_DOMAINS | Public domains used for redirect-loop protection |
-| DJANGO_CSRF_TRUSTED_ORIGINS | Trusted CSRF origins |
-| DJANGO_CORS_ALLOWED_ORIGINS | Allowed frontend origins |
-| DJANGO_SECURE_SSL_REDIRECT | HTTPS redirection setting |
-| DJANGO_SECURE_HSTS_SECONDS | HSTS configuration |
+| `DJANGO_SECRET_KEY` | Django secret key |
+| `DJANGO_ALLOWED_HOSTS` | Allowed backend hostnames |
+| `DATABASE_URL` | PostgreSQL database connection URL |
+| `LINKPULSE_PUBLIC_DOMAINS` | Public domains used for redirect-loop protection |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Trusted origins for CSRF protection |
+| `DJANGO_CORS_ALLOWED_ORIGINS` | Allowed frontend origins |
+| `DJANGO_SECURE_SSL_REDIRECT` | HTTPS redirection configuration |
+| `DJANGO_SECURE_HSTS_SECONDS` | HSTS duration |
 
 Development uses SQLite by default. Production settings use PostgreSQL.
 
@@ -299,24 +381,28 @@ The `web/.env.example` file contains:
 
 | Variable | Description |
 |---|---|
-| VITE_API_BASE_URL | Base URL for API requests; leave empty to use the Vite proxy |
-| VITE_SHORT_LINK_ORIGIN | Origin used when constructing public short URLs |
+| `VITE_API_BASE_URL` | Base URL for backend API requests |
+| `VITE_SHORT_LINK_ORIGIN` | Public origin used when constructing short URLs |
 
-Do not commit `.env` files or production credentials to GitHub.
+Environment files containing credentials must not be committed to version control.
 
 ---
 
 ## API Documentation
 
-Start the backend server before accessing the API documentation.
+The backend uses drf-spectacular to generate OpenAPI documentation.
 
-| Resource | URL |
+Start the backend server before accessing the documentation.
+
+| Resource | Local URL |
 |---|---|
-| API Root | http://127.0.0.1:8000/ |
-| Swagger UI | http://127.0.0.1:8000/api/docs/ |
-| ReDoc | http://127.0.0.1:8000/api/redoc/ |
-| OpenAPI Schema | http://127.0.0.1:8000/api/schema/ |
-| Health Check | http://127.0.0.1:8000/api/health/ |
+| API Root | `http://127.0.0.1:8000/` |
+| Swagger UI | `http://127.0.0.1:8000/docs/` |
+| Swagger UI (API alias) | `http://127.0.0.1:8000/api/docs/` |
+| ReDoc | `http://127.0.0.1:8000/api/redoc/` |
+| OpenAPI Schema | `http://127.0.0.1:8000/api/schema/` |
+| Health Check | `http://127.0.0.1:8000/health/` |
+| Health Check (API alias) | `http://127.0.0.1:8000/api/health/` |
 
 ### Main API Endpoints
 
@@ -326,42 +412,88 @@ Start the backend server before accessing the API documentation.
 | POST | `/api/auth/login/` | Authenticate a user |
 | POST | `/api/auth/refresh/` | Refresh JWT tokens |
 | POST | `/api/auth/logout/` | Blacklist a refresh token |
-| GET/PATCH | `/api/auth/me/` | Retrieve or update profile |
+| GET/PATCH | `/api/auth/me/` | Retrieve or update a profile |
 | POST | `/api/auth/change-password/` | Change password |
 | GET/POST | `/api/links/` | List or create links |
 | GET/PUT/PATCH/DELETE | `/api/links/{id}/` | Manage an individual link |
-| GET | `/{short_code}/` | Redirect to the original URL |
-| GET | `/api/analytics/` | Dashboard analytics |
-| GET | `/api/analytics/{link_id}/` | Individual link analytics |
-| GET | `/api/health/` | Check API and database availability |
+| GET | `/{short_code}` | Redirect to the destination URL |
+| GET | `/api/analytics/` | Retrieve dashboard analytics |
+| GET | `/api/analytics/{link_id}/` | Retrieve individual link analytics |
+| GET | `/health/` | Check API and database availability |
 
 ---
 
-## Running Tests
+## Testing and Code Quality
 
-### Backend tests
+### Backend Tests
 
-From the `backend` directory, with the virtual environment activated:
+Run the complete backend test suite using development settings:
 
 ```powershell
-python manage.py test apps.users apps.links apps.analytics
+python -m pytest --ds=config.settings.development -v
 ```
 
-### Frontend tests
+The project also includes a PostgreSQL-specific concurrency test.
+
+Run the PostgreSQL test suite using production settings configured to point to a dedicated test database:
+
+```powershell
+python -m pytest --ds=config.settings.production -v
+```
+
+The PostgreSQL concurrency test is skipped when SQLite is used.
+
+Automated tests must use a separate test database and must never run against production application data.
+
+### Backend Linting and Formatting
+
+Run Ruff:
+
+```powershell
+python -m ruff check .
+```
+
+Check Black formatting:
+
+```powershell
+python -m black --check .
+```
+
+Format backend Python files:
+
+```powershell
+python -m black .
+```
+
+### Django Checks
+
+Run Django system checks:
+
+```powershell
+python manage.py check --settings=config.settings.development
+```
+
+Check for missing migrations:
+
+```powershell
+python manage.py makemigrations --check --dry-run --settings=config.settings.development
+```
+
+### Frontend Tests
 
 From the `web` directory:
 
 ```powershell
-npm test
+npm run test
 ```
 
-### Frontend linting
+Run frontend linting:
 
 ```powershell
 npm run lint
 ```
 
-### Frontend production build
+Build the frontend:
 
 ```powershell
 npm run build
@@ -369,45 +501,84 @@ npm run build
 
 ---
 
+## CI/CD Pipeline
+
+LinkPulse uses GitHub Actions for continuous integration.
+
+The workflow is defined in `.github/workflows/ci.yml`.
+
+The pipeline includes:
+
+### Backend
+
+- Install backend development dependencies.
+- Run Ruff lint checks.
+- Verify Black formatting.
+- Run Django system checks.
+- Execute the backend test suite using pytest.
+
+### Frontend
+
+- Install Node.js dependencies.
+- Run frontend tests.
+- Build the production frontend.
+
+### Deployment
+
+The deployment job can trigger a Render deployment through the configured deployment hook after the backend and frontend jobs succeed.
+
+The deployment trigger is conditional on the availability of the corresponding GitHub Actions secret.
+
+---
+
 ## UML Documentation
 
-The project UML diagrams are available in [`docs/uml/`](docs/uml/).
+The six UML diagrams are maintained in [`docs/uml/`](docs/uml/).
 
-| Diagram | Description |
-|---|---|
-| [Use Case Diagram](docs/uml/use-case.puml) | Actors and system use cases |
-| [Class Diagram](docs/uml/class-diagram.puml) | Main entities and relationships |
-| [Link Creation Sequence](docs/uml/link-creation-sequence.puml) | Short-link creation workflow |
-| [Redirection Sequence](docs/uml/redirection-sequence.puml) | Short-link redirection and click tracking |
+| Diagram | File | Description |
+|---|---|---|
+| Use Case Diagram | [use-case.puml](docs/uml/use-case.puml) | Actors and system use cases |
+| Class Diagram | [class-diagram.puml](docs/uml/class-diagram.puml) | Main entities, attributes, and relationships |
+| Sequence Diagram | [redirection-sequence.puml](docs/uml/redirection-sequence.puml) | Link redirection and click tracking workflow |
+| State Transition Diagram | [link-state-transition.puml](docs/uml/link-state-transition.puml) | Link lifecycle and state transitions |
+| Activity Diagram | [link-validation-activity.puml](docs/uml/link-validation-activity.puml) | Link validation and creation workflow |
+| Deployment Diagram | [deployment-diagram.puml](docs/uml/deployment-diagram.puml) | Deployment architecture and system components |
 
-See [`docs/uml/README.md`](docs/uml/README.md) for more information.
-
-The diagrams should be updated whenever relevant implementation changes are merged.
+See [`docs/uml/README.md`](docs/uml/README.md) for diagram descriptions and rendering instructions.
 
 ---
 
 ## Project Documentation
 
-Additional documentation:
+Additional technical documentation is available in the repository:
 
-- [Backend Documentation](backend/README.md)
-- [UML Documentation](docs/uml/README.md)
+| Document | Location |
+|---|---|
+| Backend Documentation | [backend/README.md](backend/README.md) |
+| API Integration Guide | [backend/docs/api-integration.md](backend/docs/api-integration.md) |
+| UML Documentation | [docs/uml/README.md](docs/uml/README.md) |
 
 ---
 
-## Development Status
+## Team Members and Responsibilities
 
-LinkPulse is being developed collaboratively. The repository documentation reflects the functionality currently available in the main branch.
+LinkPulse is developed by a team of three members.
 
-As new contributions are merged:
+| Member | Name | Responsibility |
+|---|---|---|
+| Member 1 | Bouarbi Imane | Frontend development and user interface |
+| Member 2 | Hadjaz Lina | Core backend development, database, and API integration |
+| Member 3 | Belafrites Ahlem | Analytics processing, asynchronous services, and deployment coordination |
 
-- Update the feature list to reflect implemented functionality.
-- Update installation instructions when dependencies or configuration change.
-- Update architecture and UML diagrams when the system design changes.
-- Document new API endpoints and integrations.
-- Update the development status to distinguish completed functionality from pending work.
+---
 
-This README is intended to evolve alongside the project rather than describe unfinished functionality as already complete.
+## Project Status
+
+The core backend includes authentication, link management, URL validation, redirection, click tracking, analytics endpoints, and API documentation.
+
+Backend quality checks and automated testing are integrated into the GitHub Actions workflow.
+
+Frontend development and full-stack integration are part of the project implementation. Public deployment and production environment configuration depend on the final deployment setup.
 
 ---
 
