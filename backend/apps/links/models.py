@@ -1,21 +1,12 @@
-
-import string
-import secrets
-
 from django.conf import settings
 from django.core.validators import MinValueValidator
-from django.db import IntegrityError, models, transaction
+from django.db import models
 from django.utils import timezone
 
-
-def generate_short_code(length=6):
-    """Generate a random Base62 short code."""
-    alphabet = string.ascii_letters + string.digits
-
-    return "".join(
-        secrets.choice(alphabet)
-        for _ in range(length)
-    )
+from apps.links.services.short_code import (
+    generate_short_code,
+    save_with_generated_short_code,
+)
 
 
 class Link(models.Model):
@@ -76,30 +67,14 @@ class Link(models.Model):
             super().save(*args, **kwargs)
             return
 
-        # Retry if a generated code collides with an existing code.
-        for attempt in range(10):
-            self.short_code = generate_short_code()
-
-            try:
-                with transaction.atomic():
-                    super().save(*args, **kwargs)
-
-                return
-
-            except IntegrityError:
-                # Reset the instance before attempting another insert.
-                self.pk = None
-                self._state.adding = True
-
-                if Link.objects.filter(
-                    short_code=self.short_code
-                ).exists():
-                    continue
-
-                raise
-
-        raise RuntimeError(
-            "Could not generate a unique short code after 10 attempts."
+        # Generated-code creation and collision handling belong
+        # to the short-code service.
+        save_with_generated_short_code(
+            instance=self,
+            save_callback=super().save,
+            code_generator=generate_short_code,
+            save_args=args,
+            save_kwargs=kwargs,
         )
 
     def is_expired(self):
