@@ -1,26 +1,21 @@
-﻿
-from django.contrib.auth import authenticate, get_user_model
+﻿from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
-
-from rest_framework import status, serializers
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
 from rest_framework_simplejwt.exceptions import TokenError
-from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework_simplejwt.token_blacklist.models import (
     BlacklistedToken,
     OutstandingToken,
 )
-
-from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from .serializers import RegisterSerializer
-
 
 User = get_user_model()
 
@@ -134,6 +129,7 @@ ChangePasswordRequestSchema = inline_serializer(
 # JWT TOKEN GENERATION
 # ============================================================
 
+
 def generate_tokens_for_user(user):
     """Generate JWT access and refresh tokens for a user."""
 
@@ -150,6 +146,7 @@ def generate_tokens_for_user(user):
 # ============================================================
 # REGISTRATION
 # ============================================================
+
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
@@ -180,6 +177,7 @@ class RegisterView(APIView):
 # ============================================================
 # LOGIN
 # ============================================================
+
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
@@ -223,6 +221,7 @@ class LoginView(APIView):
 # TOKEN REFRESH
 # ============================================================
 
+
 class RefreshView(TokenRefreshView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -231,6 +230,7 @@ class RefreshView(TokenRefreshView):
 # ============================================================
 # LOGOUT
 # ============================================================
+
 
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
@@ -258,11 +258,7 @@ class LogoutView(APIView):
 
             if str(token.get("user_id")) != str(request.user.pk):
                 return Response(
-                    {
-                        "refresh": (
-                            "This refresh token does not belong to you."
-                        )
-                    },
+                    {"refresh": ("This refresh token does not belong to you.")},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -270,11 +266,7 @@ class LogoutView(APIView):
 
         except (TokenError, ValueError, TypeError):
             return Response(
-                {
-                    "refresh": (
-                        "Invalid, expired or already revoked refresh token."
-                    )
-                },
+                {"refresh": ("Invalid, expired or already revoked refresh token.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -287,6 +279,7 @@ class LogoutView(APIView):
 # ============================================================
 # USER PROFILE
 # ============================================================
+
 
 class UserProfileView(APIView):
     permission_classes = [IsAuthenticated]
@@ -314,13 +307,15 @@ class UserProfileView(APIView):
             for link in recent_links
         ]
 
-        return Response({
-            "username": user.username,
-            "email": user.email,
-            "date_joined": user.date_joined,
-            "last_login": user.last_login,
-            "recent_links": links_data,
-        })
+        return Response(
+            {
+                "username": user.username,
+                "email": user.email,
+                "date_joined": user.date_joined,
+                "last_login": user.last_login,
+                "recent_links": links_data,
+            }
+        )
 
     @extend_schema(
         operation_id="auth_profile_update",
@@ -346,9 +341,7 @@ class UserProfileView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            if User.objects.filter(
-                username=new_username
-            ).exclude(pk=user.pk).exists():
+            if User.objects.filter(username=new_username).exclude(pk=user.pk).exists():
                 return Response(
                     {"username": "This username is already taken."},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -357,9 +350,10 @@ class UserProfileView(APIView):
             user.username = new_username
 
         if new_email is not None:
-            if new_email and User.objects.filter(
-                email=new_email
-            ).exclude(pk=user.pk).exists():
+            if (
+                new_email
+                and User.objects.filter(email=new_email).exclude(pk=user.pk).exists()
+            ):
                 return Response(
                     {"email": "This email is already in use."},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -369,16 +363,19 @@ class UserProfileView(APIView):
 
         user.save()
 
-        return Response({
-            "username": user.username,
-            "email": user.email,
-            "message": "Profile updated successfully.",
-        })
+        return Response(
+            {
+                "username": user.username,
+                "email": user.email,
+                "message": "Profile updated successfully.",
+            }
+        )
 
 
 # ============================================================
 # CHANGE PASSWORD
 # ============================================================
+
 
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
@@ -441,10 +438,6 @@ class ChangePasswordView(APIView):
 
         # Revoke all outstanding refresh tokens after a password change.
         for outstanding_token in OutstandingToken.objects.filter(user=user):
-            BlacklistedToken.objects.get_or_create(
-                token=outstanding_token
-            )
+            BlacklistedToken.objects.get_or_create(token=outstanding_token)
 
-        return Response({
-            "message": "Password changed successfully."
-        })
+        return Response({"message": "Password changed successfully."})

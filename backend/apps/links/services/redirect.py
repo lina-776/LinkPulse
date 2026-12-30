@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -78,17 +77,9 @@ def process_redirect(link, *, user_agent, referrer):
                 pk=link.pk,
                 is_active=True,
             )
-            .filter(
-                Q(expires_at__isnull=True)
-                | Q(expires_at__gt=now)
-            )
-            .filter(
-                Q(max_clicks__isnull=True)
-                | Q(click_count__lt=F("max_clicks"))
-            )
-            .update(
-                click_count=F("click_count") + 1
-            )
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+            .filter(Q(max_clicks__isnull=True) | Q(click_count__lt=F("max_clicks")))
+            .update(click_count=F("click_count") + 1)
         )
 
         if updated == 0:
@@ -123,9 +114,7 @@ def process_redirect(link, *, user_agent, referrer):
             if link.is_exhausted():
                 return RedirectResult(
                     status_code=410,
-                    message=(
-                        "This link has reached its maximum number of clicks."
-                    ),
+                    message=("This link has reached its maximum number of clicks."),
                 )
 
             return RedirectResult(

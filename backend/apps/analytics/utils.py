@@ -1,4 +1,3 @@
-
 def parse_user_agent(user_agent):
     """Extract basic browser, operating system and device information."""
 

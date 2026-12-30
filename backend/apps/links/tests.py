@@ -1,5 +1,4 @@
-﻿
-import json
+﻿import json
 import string
 from datetime import timedelta
 from unittest.mock import patch
@@ -8,13 +7,12 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import override_settings
 from django.utils import timezone
-
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.links.models import Link
 from apps.analytics.models import Click
+from apps.links.models import Link
 
 
 class LinkTests(APITestCase):
@@ -30,13 +28,9 @@ class LinkTests(APITestCase):
             password="otherpass123",
         )
 
-        self.access_token = str(
-            RefreshToken.for_user(self.user).access_token
-        )
+        self.access_token = str(RefreshToken.for_user(self.user).access_token)
 
-        self.client.credentials(
-            HTTP_AUTHORIZATION=f"Bearer {self.access_token}"
-        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.access_token}")
 
     def test_create_link_without_auth(self):
         self.client.credentials()
@@ -181,13 +175,9 @@ class LinkUpdateTests(APITestCase):
             password="password123",
         )
 
-        self.access_token = str(
-            RefreshToken.for_user(self.user).access_token
-        )
+        self.access_token = str(RefreshToken.for_user(self.user).access_token)
 
-        self.client.credentials(
-            HTTP_AUTHORIZATION=f"Bearer {self.access_token}"
-        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.access_token}")
 
     def test_update_link_with_existing_alias(self):
         link = Link.objects.create(
@@ -298,13 +288,9 @@ class LinkURLValidationTests(APITestCase):
             password="password123",
         )
 
-        token = str(
-            RefreshToken.for_user(self.user).access_token
-        )
+        token = str(RefreshToken.for_user(self.user).access_token)
 
-        self.client.credentials(
-            HTTP_AUTHORIZATION=f"Bearer {token}"
-        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
 
     def create_link(self, url):
         return self.client.post(
@@ -386,9 +372,7 @@ class LinkURLValidationTests(APITestCase):
         )
 
     def test_url_with_credentials_is_rejected(self):
-        response = self.create_link(
-            "https://username:password@example.com"
-        )
+        response = self.create_link("https://username:password@example.com")
 
         self.assertEqual(
             response.status_code,
@@ -396,12 +380,8 @@ class LinkURLValidationTests(APITestCase):
         )
 
     def test_linkpulse_domain_is_rejected(self):
-        with override_settings(
-            LINKPULSE_PUBLIC_DOMAINS=["linkpulse.example.com"]
-        ):
-            response = self.create_link(
-                "https://linkpulse.example.com/dashboard"
-            )
+        with override_settings(LINKPULSE_PUBLIC_DOMAINS=["linkpulse.example.com"]):
+            response = self.create_link("https://linkpulse.example.com/dashboard")
 
         self.assertEqual(
             response.status_code,
@@ -417,13 +397,9 @@ class LinkClickLimitTests(APITestCase):
             password="password123",
         )
 
-        token = str(
-            RefreshToken.for_user(self.user).access_token
-        )
+        token = str(RefreshToken.for_user(self.user).access_token)
 
-        self.client.credentials(
-            HTTP_AUTHORIZATION=f"Bearer {token}"
-        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
 
     def test_link_allows_only_maximum_number_of_clicks(self):
         link = Link.objects.create(
@@ -626,9 +602,7 @@ class RedirectSecurityTests(APITestCase):
         self.assertIsNone(click.referrer)
 
     def test_oversized_referrer_is_ignored(self):
-        oversized_referrer = (
-            "https://example.com/" + ("a" * 2100)
-        )
+        oversized_referrer = "https://example.com/" + ("a" * 2100)
 
         response = self.client.get(
             "/secure1/",

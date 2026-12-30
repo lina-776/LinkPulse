@@ -1,4 +1,3 @@
-
 from django.db import models
 
 from apps.links.models import Link

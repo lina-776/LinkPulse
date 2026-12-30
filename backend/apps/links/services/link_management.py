@@ -1,4 +1,3 @@
-
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -25,20 +24,15 @@ def filter_user_links(
     # Search by short code or original URL.
     if search:
         queryset = queryset.filter(
-            Q(short_code__icontains=search)
-            | Q(original_url__icontains=search)
+            Q(short_code__icontains=search) | Q(original_url__icontains=search)
         )
 
     # Filter by link status.
     if status == "active":
-        queryset = queryset.filter(
-            is_active=True
-        ).filter(
-            Q(expires_at__isnull=True)
-            | Q(expires_at__gt=timezone.now())
-        ).filter(
-            Q(max_clicks__isnull=True)
-            | Q(click_count__lt=F("max_clicks"))
+        queryset = (
+            queryset.filter(is_active=True)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
+            .filter(Q(max_clicks__isnull=True) | Q(click_count__lt=F("max_clicks")))
         )
 
     elif status == "inactive":

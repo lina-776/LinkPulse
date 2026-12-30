@@ -1,4 +1,3 @@
-
 import ipaddress
 import re
 from urllib.parse import urlsplit
@@ -6,7 +5,6 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
-
 from rest_framework import serializers
 
 
@@ -33,14 +31,10 @@ def validate_destination_url(value):
         raise serializers.ValidationError("URL is malformed.")
 
     if parsed.scheme.lower() not in ("http", "https"):
-        raise serializers.ValidationError(
-            "Only HTTP and HTTPS URLs are allowed."
-        )
+        raise serializers.ValidationError("Only HTTP and HTTPS URLs are allowed.")
 
     if not parsed.netloc or not hostname:
-        raise serializers.ValidationError(
-            "URL must include a valid hostname."
-        )
+        raise serializers.ValidationError("URL must include a valid hostname.")
 
     if parsed.username is not None or parsed.password is not None:
         raise serializers.ValidationError(
@@ -50,9 +44,7 @@ def validate_destination_url(value):
     try:
         URLValidator(schemes=["http", "https"])(value)
     except DjangoValidationError:
-        raise serializers.ValidationError(
-            "Enter a valid HTTP or HTTPS URL."
-        )
+        raise serializers.ValidationError("Enter a valid HTTP or HTTPS URL.")
 
     hostname = hostname.rstrip(".").lower()
 
@@ -66,9 +58,8 @@ def validate_destination_url(value):
         ".invalid",
     )
 
-    if (
-        hostname == "localhost"
-        or any(hostname.endswith(suffix) for suffix in blocked_suffixes)
+    if hostname == "localhost" or any(
+        hostname.endswith(suffix) for suffix in blocked_suffixes
     ):
         raise serializers.ValidationError(
             "Local and internal hostnames are not allowed."
@@ -89,13 +80,9 @@ def validate_destination_url(value):
         labels = ascii_hostname.split(".")
 
         if len(labels) < 2:
-            raise serializers.ValidationError(
-                "URL must use a valid public domain."
-            )
+            raise serializers.ValidationError("URL must use a valid public domain.")
 
-        label_pattern = re.compile(
-            r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
-        )
+        label_pattern = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
         if any(not label_pattern.fullmatch(label) for label in labels):
             raise serializers.ValidationError("Hostname is invalid.")

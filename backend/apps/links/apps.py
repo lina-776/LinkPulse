@@ -2,4 +2,4 @@ from django.apps import AppConfig
 
 
 class LinksConfig(AppConfig):
-    name = 'apps.links'
+    name = "apps.links"
