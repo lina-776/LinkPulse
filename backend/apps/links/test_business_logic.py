@@ -22,7 +22,7 @@ class Base62BusinessLogicTests(SimpleTestCase):
     def test_generated_codes_differ_for_distinct_character_draws(self):
         # Deterministically simulate two different random draws.
         with patch(
-            "apps.links.models.secrets.choice",
+            "apps.links.services.short_code.secrets.choice",
             side_effect=list("abcdefghijkl"),
         ):
             first_code = generate_short_code()
