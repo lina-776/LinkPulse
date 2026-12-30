@@ -78,16 +78,10 @@ class Link(models.Model):
         )
 
     def is_expired(self):
-        return (
-            self.expires_at is not None
-            and timezone.now() >= self.expires_at
-        )
+        return self.expires_at is not None and timezone.now() >= self.expires_at
 
     def is_exhausted(self):
-        return (
-            self.max_clicks is not None
-            and self.click_count >= self.max_clicks
-        )
+        return self.max_clicks is not None and self.click_count >= self.max_clicks
 
     def __str__(self):
         return f"{self.short_code} -> {self.original_url}"

@@ -3,7 +3,6 @@ import string
 
 from django.db import IntegrityError, transaction
 
-
 MAX_SHORT_CODE_ATTEMPTS = 10
 
 
@@ -11,10 +10,7 @@ def generate_short_code(length=6):
     """Generate a random Base62 short code."""
     alphabet = string.ascii_letters + string.digits
 
-    return "".join(
-        secrets.choice(alphabet)
-        for _ in range(length)
-    )
+    return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
 def save_with_generated_short_code(

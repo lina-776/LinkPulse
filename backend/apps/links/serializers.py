@@ -1,5 +1,4 @@
-﻿
-from rest_framework import serializers
+﻿from rest_framework import serializers
 
 from apps.links.models import Link
 from apps.links.services.link_management import (
@@ -43,9 +42,7 @@ class LinkSerializer(serializers.ModelSerializer):
             value,
             instance=self.instance,
         ):
-            raise serializers.ValidationError(
-                "This short code is already taken."
-            )
+            raise serializers.ValidationError("This short code is already taken.")
 
         return value
 
@@ -73,13 +70,15 @@ class LinkSerializer(serializers.ModelSerializer):
                     original_url,
                     instance=self.instance,
                 ):
-                    raise serializers.ValidationError({
-                        "original_url": (
-                            "You already have a link for this URL. "
-                            "To create a new alias, delete the existing "
-                            "link first or use a different URL."
-                        )
-                    })
+                    raise serializers.ValidationError(
+                        {
+                            "original_url": (
+                                "You already have a link for this URL. "
+                                "To create a new alias, delete the existing "
+                                "link first or use a different URL."
+                            )
+                        }
+                    )
 
         return attrs
 

@@ -1,9 +1,8 @@
-from unittest.mock import patch
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
-
 from rest_framework.exceptions import ValidationError
 
 from apps.links.models import Link, generate_short_code
@@ -53,9 +52,7 @@ class CustomAliasBusinessLogicTests(SimpleTestCase):
                     self.serializer.validate_short_code(alias)
 
     def test_available_alias_is_accepted(self):
-        with patch(
-            "apps.links.serializers.Link.objects.filter"
-        ) as mock_filter:
+        with patch("apps.links.serializers.Link.objects.filter") as mock_filter:
             mock_filter.return_value.exists.return_value = False
 
             result = self.serializer.validate_short_code("Custom123")
@@ -63,9 +60,7 @@ class CustomAliasBusinessLogicTests(SimpleTestCase):
         self.assertEqual(result, "Custom123")
 
     def test_duplicate_alias_is_rejected(self):
-        with patch(
-            "apps.links.serializers.Link.objects.filter"
-        ) as mock_filter:
+        with patch("apps.links.serializers.Link.objects.filter") as mock_filter:
             mock_filter.return_value.exists.return_value = True
 
             with self.assertRaises(ValidationError):
@@ -117,9 +112,7 @@ class DestinationURLBusinessLogicTests(SimpleTestCase):
                 with self.assertRaises(ValidationError):
                     self.serializer.validate_original_url(url)
 
-    @override_settings(
-        LINKPULSE_PUBLIC_DOMAINS=["linkpulse.example.com"]
-    )
+    @override_settings(LINKPULSE_PUBLIC_DOMAINS=["linkpulse.example.com"])
     def test_linkpulse_own_domain_is_rejected(self):
         with self.assertRaises(ValidationError):
             self.serializer.validate_original_url(
@@ -136,9 +129,7 @@ class LinkExpirationBusinessLogicTests(SimpleTestCase):
         self.assertFalse(link.is_expired())
 
     def test_link_with_future_expiration_is_not_expired(self):
-        link = Link(
-            expires_at=timezone.now() + timedelta(days=1)
-        )
+        link = Link(expires_at=timezone.now() + timedelta(days=1))
 
         self.assertFalse(link.is_expired())
 

@@ -25,6 +25,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements/development.txt
 
+      - name: Run Ruff lint
+        run: python -m ruff check .
+        working-directory: ./backend
+
+      - name: Check Black formatting
+        run: python -m black --check .
+        working-directory: ./backend
+
       - name: Run Django system checks
         run: python manage.py check
         working-directory: ./backend

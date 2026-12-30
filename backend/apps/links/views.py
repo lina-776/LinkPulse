@@ -1,11 +1,9 @@
-﻿
-from math import ceil
+﻿from math import ceil
 
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
-
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 
@@ -83,11 +81,7 @@ def redirect_short_link(request, short_code):
     # Safely handle untrusted request headers.
     raw_user_agent = request.META.get("HTTP_USER_AGENT", "")
 
-    user_agent = (
-        raw_user_agent[:512]
-        if isinstance(raw_user_agent, str)
-        else ""
-    )
+    user_agent = raw_user_agent[:512] if isinstance(raw_user_agent, str) else ""
 
     raw_referrer = request.META.get("HTTP_REFERER", "")
     referrer = get_safe_referrer(raw_referrer)

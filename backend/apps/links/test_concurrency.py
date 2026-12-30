@@ -1,4 +1,3 @@
-
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest.mock import patch
@@ -6,12 +5,10 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.db import close_old_connections, connection
 from django.test import TransactionTestCase, override_settings
-
 from rest_framework.test import APIClient
 
-from apps.links.models import Link
 from apps.analytics.models import Click
-
+from apps.links.models import Link
 
 User = get_user_model()
 
@@ -73,12 +70,8 @@ class LinkRedirectConcurrencyTests(TransactionTestCase):
             "apps.links.views.RedirectAnonRateThrottle.allow_request",
             return_value=True,
         ):
-            with ThreadPoolExecutor(
-                max_workers=request_count
-            ) as executor:
-                statuses = list(
-                    executor.map(send_redirect, range(request_count))
-                )
+            with ThreadPoolExecutor(max_workers=request_count) as executor:
+                statuses = list(executor.map(send_redirect, range(request_count)))
 
         # Refresh the database values after all requests finish.
         link.refresh_from_db()

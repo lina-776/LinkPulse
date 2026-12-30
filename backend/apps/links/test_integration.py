@@ -2,13 +2,11 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.links.models import Link
 from apps.analytics.models import Click
-
+from apps.links.models import Link
 
 User = get_user_model()
 
@@ -36,16 +34,12 @@ class LinkPulseWorkflowIntegrationTests(APITestCase):
         self.assertIn("access", registration_response.data)
         self.assertIn("refresh", registration_response.data)
 
-        self.assertTrue(
-            User.objects.filter(username="integrationuser").exists()
-        )
+        self.assertTrue(User.objects.filter(username="integrationuser").exists())
 
         # 2. Authenticate using the registration access token.
         access_token = registration_response.data["access"]
 
-        self.client.credentials(
-            HTTP_AUTHORIZATION=f"Bearer {access_token}"
-        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access_token}")
 
         # 3. Create a short link.
         create_response = self.client.post(
@@ -80,10 +74,7 @@ class LinkPulseWorkflowIntegrationTests(APITestCase):
         )
 
         self.assertTrue(
-            any(
-                item["id"] == link_id
-                for item in list_response.data["results"]
-            )
+            any(item["id"] == link_id for item in list_response.data["results"])
         )
 
         # 5. Visit the short URL.
@@ -129,16 +120,12 @@ class LinkPulseWorkflowIntegrationTests(APITestCase):
         )
 
         self.assertEqual(
-            dashboard_response.data["recent_clicks"][0][
-                "link__short_code"
-            ],
+            dashboard_response.data["recent_clicks"][0]["link__short_code"],
             "integration1",
         )
 
         # 8. Verify individual link analytics.
-        link_analytics_response = self.client.get(
-            f"/api/analytics/{link_id}/"
-        )
+        link_analytics_response = self.client.get(f"/api/analytics/{link_id}/")
 
         self.assertEqual(
             link_analytics_response.status_code,
@@ -169,9 +156,7 @@ class LinkPulseWorkflowIntegrationTests(APITestCase):
             status.HTTP_201_CREATED,
         )
 
-        self.client.credentials(
-            HTTP_AUTHORIZATION=f"Bearer {response.data['access']}"
-        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
 
     def test_expired_link_returns_410_without_recording_click(self):
         # 1. Register and authenticate a user.
@@ -183,9 +168,7 @@ class LinkPulseWorkflowIntegrationTests(APITestCase):
             {
                 "original_url": "https://example.com/expired",
                 "short_code": "expiredtest",
-                "expires_at": (
-                    timezone.now() - timedelta(minutes=5)
-                ).isoformat(),
+                "expires_at": (timezone.now() - timedelta(minutes=5)).isoformat(),
             },
             format="json",
         )
