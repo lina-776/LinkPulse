@@ -560,15 +560,15 @@ Additional technical documentation is available in the repository:
 
 ---
 
-## Team Responsibilities
+## Team Members and Responsibilities
 
-The project is developed collaboratively by three team members.
+LinkPulse is developed by a team of three members.
 
-| Member | Primary Responsibility |
-|---|---|
-| Member 1 | Frontend development and user interface |
-| Member 2 | Core backend development, database, and API integration |
-| Member 3 | Analytics processing, asynchronous services, and deployment coordination |
+| Member | Name | Responsibility |
+|---|---|---|
+| Member 1 | Bouarbi Imane | Frontend development and user interface |
+| Member 2 | Hadjaz Lina | Core backend development, database, and API integration |
+| Member 3 | Belafrites Ahlem | Analytics processing, asynchronous services, and deployment coordination |
 
 ---
 
