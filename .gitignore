@@ -30,3 +30,4 @@ Thumbs.db
 # Project-specific
 update_ui.ps1
 .vercel/
+/backend/staticfiles/

@@ -6,26 +6,30 @@ from .base import *
 
 DEBUG = False
 
+# Allowed backend hostnames.
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv("DJANGO_ALLOWED_HOSTS", "").split(",")
     if host.strip()
 ]
 
-# CORS: only explicitly trusted frontend origins.
+# Explicitly trusted frontend origins.
 CORS_ALLOWED_ORIGINS = [
     origin.strip().rstrip("/")
     for origin in os.getenv("DJANGO_CORS_ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
 
+# CORS application and middleware.
 INSTALLED_APPS += ["corsheaders"]
+
 MIDDLEWARE.insert(0, "corsheaders.middleware.CorsMiddleware")
 
-# WhiteNoise for static files.
-MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+# WhiteNoise must be immediately after SecurityMiddleware.
+# CorsMiddleware is at position 0, SecurityMiddleware at position 1.
+MIDDLEWARE.insert(2, "whitenoise.middleware.WhiteNoiseMiddleware")
 
-# Production database.
+# Production PostgreSQL database.
 DATABASES = {"default": dj_database_url.config(default=os.getenv("DATABASE_URL"))}
 
 # A production secret key is mandatory.
@@ -35,7 +39,15 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 STATIC_URL = "/static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "backend", "staticfiles")
 
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+# Django 5.2 storage configuration.
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": ("whitenoise.storage.CompressedManifestStaticFilesStorage"),
+    },
+}
 
 # Trust the hosting proxy for HTTPS.
 SECURE_PROXY_SSL_HEADER = (
