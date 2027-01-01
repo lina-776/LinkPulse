@@ -85,11 +85,14 @@ def redirect_short_link(request, short_code):
 
     raw_referrer = request.META.get("HTTP_REFERER", "")
     referrer = get_safe_referrer(raw_referrer)
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    ip = forwarded.split(",")[0].strip() or request.META.get("REMOTE_ADDR", "")
 
     result = process_redirect(
         link,
         user_agent=user_agent,
         referrer=referrer,
+        ip=ip,
     )
 
     if result.status_code is not None:
