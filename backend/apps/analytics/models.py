@@ -22,6 +22,7 @@ class Click(models.Model):
     browser = models.CharField(max_length=100, blank=True)
     device_category = models.CharField(max_length=50, blank=True)
     operating_system = models.CharField(max_length=100, blank=True)
+    country = models.CharField(max_length=100, blank=True)
 
     class Meta:
         indexes = [

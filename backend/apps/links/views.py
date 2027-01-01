@@ -7,6 +7,7 @@ from django.views.decorators.http import require_GET
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 
+from apps.analytics.client_ip import get_client_ip
 from apps.links.models import Link
 from apps.links.serializers import LinkSerializer
 from apps.links.services.link_management import (
@@ -85,11 +86,13 @@ def redirect_short_link(request, short_code):
 
     raw_referrer = request.META.get("HTTP_REFERER", "")
     referrer = get_safe_referrer(raw_referrer)
+    ip = get_client_ip(request)
 
     result = process_redirect(
         link,
         user_agent=user_agent,
         referrer=referrer,
+        ip=ip,
     )
 
     if result.status_code is not None:

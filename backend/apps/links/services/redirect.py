@@ -8,6 +8,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.analytics.models import Click
+from apps.analytics.publisher import send_click_to_queue
 from apps.analytics.utils import parse_user_agent
 from apps.links.models import Link
 
@@ -58,7 +59,7 @@ def get_safe_referrer(referrer):
     return referrer
 
 
-def process_redirect(link, *, user_agent, referrer):
+def process_redirect(link, *, user_agent, referrer, ip=None):
     """
     Enforce redirect eligibility and record an accepted click atomically.
 
@@ -126,7 +127,7 @@ def process_redirect(link, *, user_agent, referrer):
         # inside the same database transaction.
         link.refresh_from_db(fields=["original_url"])
 
-        Click.objects.create(
+        click = Click.objects.create(
             link=link,
             referrer=referrer,
             user_agent=user_agent,
@@ -134,7 +135,7 @@ def process_redirect(link, *, user_agent, referrer):
             device_category=parsed["device_category"],
             operating_system=parsed["operating_system"],
         )
-
+    send_click_to_queue(click.pk, ip)
     return RedirectResult(
         destination_url=link.original_url,
     )
