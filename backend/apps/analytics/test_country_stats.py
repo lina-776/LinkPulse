@@ -12,6 +12,9 @@ class CountryStatsTests(TestCase):
         link = Link.objects.create(user=user, original_url="https://example.com")
         for country in ["Algeria", "Algeria", "France", ""]:
             Click.objects.create(link=link, country=country)
+        other = User.objects.create_user(username="other", password="testpass123")
+        other_link = Link.objects.create(user=other, original_url="https://example.org")
+        Click.objects.create(link=other_link, country="Japan")
 
         client = APIClient()
         client.force_authenticate(user)
