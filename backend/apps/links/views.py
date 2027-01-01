@@ -1,5 +1,5 @@
 ﻿from math import ceil
-from apps.analytics.client_ip import get_client_ip
+
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
@@ -7,6 +7,7 @@ from django.views.decorators.http import require_GET
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 
+from apps.analytics.client_ip import get_client_ip
 from apps.links.models import Link
 from apps.links.serializers import LinkSerializer
 from apps.links.services.link_management import (

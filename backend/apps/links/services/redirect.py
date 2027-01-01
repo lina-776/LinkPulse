@@ -8,9 +8,9 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.analytics.models import Click
+from apps.analytics.publisher import send_click_to_queue
 from apps.analytics.utils import parse_user_agent
 from apps.links.models import Link
-from apps.analytics.publisher import send_click_to_queue
 
 
 @dataclass(frozen=True)
