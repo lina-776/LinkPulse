@@ -53,6 +53,14 @@ RecentDashboardClicksSchema = inline_serializer(
     },
     many=True,
 )
+CountryBreakdownSchema = inline_serializer(
+    name="AnalyticsCountryBreakdown",
+    fields={
+        "country": serializers.CharField(),
+        "count": serializers.IntegerField(),
+    },
+    many=True,
+)
 
 DashboardResponseSchema = inline_serializer(
     name="AnalyticsDashboardResponse",
@@ -64,6 +72,7 @@ DashboardResponseSchema = inline_serializer(
         "clicks_over_time": DateCountListSchema,
         "top_links": TopLinksListSchema,
         "recent_clicks": RecentDashboardClicksSchema,
+        "country_breakdown": CountryBreakdownSchema,
     },
 )
 
@@ -145,6 +154,7 @@ LinkAnalyticsResponseSchema = inline_serializer(
         "os_breakdown": OSBreakdownSchema,
         "referrer_breakdown": ReferrerBreakdownSchema,
         "recent_clicks": RecentLinkClicksSchema,
+        "country_breakdown": CountryBreakdownSchema,
     },
 )
 
@@ -210,6 +220,12 @@ class DashboardAnalyticsView(APIView):
                 "link__short_code",
             )
         )
+        country_breakdown = (
+            clicks.exclude(country="")
+            .values("country")
+            .annotate(count=Count("id"))
+            .order_by("-count")
+        )
 
         return Response(
             {
@@ -220,6 +236,7 @@ class DashboardAnalyticsView(APIView):
                 "clicks_over_time": list(clicks_over_time),
                 "top_links": list(top_links),
                 "recent_clicks": list(recent_clicks),
+                "country_breakdown": list(country_breakdown),
             }
         )
 
@@ -282,6 +299,12 @@ class LinkAnalyticsView(APIView):
             "operating_system",
             "referrer",
         )
+        country_breakdown = (
+            clicks.exclude(country="")
+            .values("country")
+            .annotate(count=Count("id"))
+            .order_by("-count")
+        )
 
         return Response(
             {
@@ -300,5 +323,6 @@ class LinkAnalyticsView(APIView):
                 "os_breakdown": list(os_breakdown),
                 "referrer_breakdown": list(referrer_breakdown),
                 "recent_clicks": list(recent_clicks),
+                "country_breakdown": list(country_breakdown),
             }
         )
