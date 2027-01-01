@@ -16,7 +16,7 @@ def click_country(request):
     """Called by QStash to fill in the country of one click."""
     current_key = os.getenv("QSTASH_CURRENT_SIGNING_KEY")
     next_key = os.getenv("QSTASH_NEXT_SIGNING_KEY")
-    if not current_key or not next_key:
+    if not current_key or not next_key or not os.getenv("QSTASH_WORKER_URL"):
         return HttpResponse(status=503)
 
     # 1. Check that the message really comes from QStash.
@@ -24,6 +24,7 @@ def click_country(request):
         Receiver(current_key, next_key).verify(
             signature=request.headers.get("Upstash-Signature", ""),
             body=request.body.decode(),
+            url=os.getenv("QSTASH_WORKER_URL"),
         )
     except Exception:
         return HttpResponse(status=401)

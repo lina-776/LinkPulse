@@ -135,7 +135,7 @@ def process_redirect(link, *, user_agent, referrer, ip=None):
             device_category=parsed["device_category"],
             operating_system=parsed["operating_system"],
         )
-        send_click_to_queue(click.pk, ip)
+    send_click_to_queue(click.pk, ip)
     return RedirectResult(
         destination_url=link.original_url,
     )

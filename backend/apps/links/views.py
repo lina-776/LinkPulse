@@ -1,5 +1,5 @@
 ﻿from math import ceil
-
+from apps.analytics.client_ip import get_client_ip
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
@@ -85,8 +85,7 @@ def redirect_short_link(request, short_code):
 
     raw_referrer = request.META.get("HTTP_REFERER", "")
     referrer = get_safe_referrer(raw_referrer)
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    ip = forwarded.split(",")[0].strip() or request.META.get("REMOTE_ADDR", "")
+    ip = get_client_ip(request)
 
     result = process_redirect(
         link,
