@@ -24,7 +24,7 @@ The project follows a client-server architecture consisting of a React frontend 
 - [CI/CD Pipeline](#cicd-pipeline)
 - [UML Documentation](#uml-documentation)
 - [Project Documentation](#project-documentation)
-- [Team Responsibilities](#team-responsibilities)
+- [Team Members and Responsibilities](#team-members-and-responsibilities)
 - [Project Status](#project-status)
 
 ---
@@ -66,7 +66,7 @@ The project follows a client-server architecture consisting of a React frontend 
 - Individual link analytics.
 - Click records associated with shortened links.
 
-Click counters and click records are currently updated synchronously as part of the redirect transaction.
+Click counters and click records are currently updated synchronously as part of the redirect transaction. The country is filled in afterwards, in the background.
 
 ### Frontend
 
@@ -75,6 +75,17 @@ The React frontend contains application areas for authentication, dashboard, lin
 The frontend technology stack includes QR-code generation support.
 
 ---
+
+## Country Analytics
+
+The redirect records each click, then asks Upstash QStash to look up the visitor's country in the background, so the visitor does not wait. The analytics endpoints return it as `country_breakdown`. IP addresses are not stored in the database.
+
+Live API: https://linkpulse-api-me31.onrender.com (documentation at `/api/docs/`)
+
+- Setup and environment variables: [DEPLOYMENT.md](DEPLOYMENT.md)
+- Design decisions: [ADR.md](ADR.md)
+
+Status: verified against live QStash.
 
 ## Technology Stack
 
@@ -103,6 +114,8 @@ The frontend technology stack includes QR-code generation support.
 | Backend linting | Ruff |
 | Frontend testing | Vitest, Testing Library |
 | CI/CD | GitHub Actions |
+| Background jobs | Upstash QStash |
+| Geolocation | ipwho.is |
 
 ---
 
@@ -357,6 +370,7 @@ Keep both development servers running while using the application.
 ---
 
 ## Environment Variables
+ 
 
 ### Backend
 
@@ -372,6 +386,12 @@ The root `.env.example` contains the backend environment configuration.
 | `DJANGO_CORS_ALLOWED_ORIGINS` | Allowed frontend origins |
 | `DJANGO_SECURE_SSL_REDIRECT` | HTTPS redirection configuration |
 | `DJANGO_SECURE_HSTS_SECONDS` | HSTS duration |
+| `QSTASH_URL` | QStash region address |
+| `QSTASH_TOKEN` | Token for sending messages |
+| `QSTASH_CURRENT_SIGNING_KEY` | Verifies QStash messages |
+| `QSTASH_NEXT_SIGNING_KEY` | Verifies messages after key rotation |
+| `QSTASH_WORKER_URL` | Public address of the country worker |
+| `TRUSTED_PROXY_COUNT` | Proxy count used to find the visitor's IP |
 
 Development uses SQLite by default. Production settings use PostgreSQL.
 
@@ -435,15 +455,14 @@ python -m pytest --ds=config.settings.development -v
 
 The project also includes a PostgreSQL-specific concurrency test.
 
-Run the PostgreSQL test suite using production settings configured to point to a dedicated test database:
+Run the PostgreSQL concurrency test against a dedicated test database (PowerShell, from `backend`, after installing `requirements/production.txt`):
 
 ```powershell
-python -m pytest --ds=config.settings.production -v
+$env:TEST_DATABASE_URL = Read-Host "Test database connection string"
+python -m pytest apps/links/test_concurrency.py --ds=config.settings.pgtest
 ```
 
-The PostgreSQL concurrency test is skipped when SQLite is used.
-
-Automated tests must use a separate test database and must never run against production application data.
+The concurrency test is skipped when SQLite is used. Never run automated tests against production data.
 
 ### Backend Linting and Formatting
 
@@ -576,9 +595,11 @@ LinkPulse is developed by a team of three members.
 
 The core backend includes authentication, link management, URL validation, redirection, click tracking, analytics endpoints, and API documentation.
 
+Country lookup through QStash is implemented and verified on the deployed backend.
+
 Backend quality checks and automated testing are integrated into the GitHub Actions workflow.
 
-Frontend development and full-stack integration are part of the project implementation. Public deployment and production environment configuration depend on the final deployment setup.
+The backend is deployed on Render with a Neon database. Frontend integration and deployment are still in progress.
 
 ---
 
