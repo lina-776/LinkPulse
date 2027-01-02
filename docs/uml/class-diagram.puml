@@ -40,6 +40,7 @@ class Click {
     +browser: string
     +device_category: string
     +operating_system: string
+    +country: string
 }
 
 User "1" *-- "0..1" Profile : has

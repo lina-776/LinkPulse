@@ -1,4 +1,4 @@
-﻿
+
 # LinkPulse UML Documentation
 
 This folder contains the six required UML diagrams for LinkPulse.
@@ -48,23 +48,11 @@ Expired or exhausted links return HTTP 410.
 
 ## Deployment Architecture
 
-The deployment diagram describes the proposed target architecture.
-
-The following components remain subject to implementation or confirmation:
-
-- PostgreSQL production database.
-- Upstash QStash.
-- Analytics worker.
-- IP geolocation provider.
-- Frontend and backend hosting providers.
-- CI/CD deployment workflow.
-
-Proposed infrastructure must not be confused with completed implementation.
+The backend runs on Render with a Neon PostgreSQL database, Upstash QStash and ipwho.is. The frontend is not deployed yet.
 
 ## Future Updates
 
-- Update the redirection sequence after asynchronous analytics integration.
-- Update the deployment diagram when hosting providers are confirmed.
+- Update the deployment diagram when the frontend is deployed.
 - Keep all UML diagrams synchronized with the actual source code.
 
 ## Previewing

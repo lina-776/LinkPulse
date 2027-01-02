@@ -1,4 +1,3 @@
-﻿
 @startuml
 title LinkPulse - Short Link Redirection Sequence
 
@@ -10,6 +9,9 @@ participant "Django URL Router" as Router
 participant "redirect_short_link" as RedirectView
 participant "Redirect Anonymous Throttle" as Throttle
 database "Database" as DB
+queue "Upstash QStash" as QStash
+participant "Country worker" as Worker
+participant "ipwho.is" as Geo
 
 Visitor -> Browser: Open short URL
 Browser -> Router: GET /{short_code}/
@@ -98,6 +100,7 @@ else Request within rate limit
                   - browser
                   - device_category
                   - operating_system
+                  - country (empty for now)
                 end note
 
                 DB --> RedirectView: Click saved
@@ -107,9 +110,29 @@ else Request within rate limit
         end
 
         alt Eligible Link
+            RedirectView -> QStash: Publish click ID and visitor IP\n(after commit, short timeout)
+            note right of QStash
+              If publishing fails, the redirect
+              continues and country stays empty.
+            end note
             RedirectView --> Browser: 302 Redirect\nLocation: original_url
             Browser -> Visitor: Open destination website
         end
+    end
+end
+
+== Later, in the background ==
+
+opt A message was queued
+    QStash -> Worker: POST /api/analytics/worker/click-country/
+    Worker -> Worker: Verify signature and worker URL
+    alt Invalid signature
+        Worker --> QStash: 401
+    else Valid message
+        Worker -> Geo: Look up the IP (2 s timeout)
+        Geo --> Worker: Country (or "Unknown" on failure)
+        Worker -> DB: UPDATE Click country, only if empty
+        Worker --> QStash: 200
     end
 end
 
