@@ -1,105 +1,40 @@
-﻿@startuml
-title LinkPulse - Proposed Deployment Diagram
+@startuml
+title LinkPulse - Deployment Diagram
 
 left to right direction
-
 skinparam shadowing false
-skinparam componentStyle rectangle
-skinparam nodesep 55
-skinparam ranksep 55
 
 actor "Visitor / User" as User
 
-node "Client Device" as Client {
+node "Client Device" {
     artifact "Web Browser" as Browser
 }
 
-node "Frontend Hosting\nProvider: TBD" as FrontendHost {
-    artifact "React + Vite Application" as Frontend
-    component "Pages, Forms,\nDashboard and QR UI" as UI
+node "Frontend Hosting\n(not deployed yet)" as Front {
+    artifact "React + Vite Application" as React
 }
 
-node "Backend Hosting\nProvider: TBD" as BackendHost {
-    node "Django Application" as Django {
-        component "Django REST Framework API" as API
-        component "Authentication\n(Simple JWT)" as Auth
-        component "Link Management\nand Redirect Eligibility" as Links
-        component "Analytics Endpoints" as Analytics
-    }
+node "Render (Frankfurt)" as Render {
+    component "Django REST API\n(Gunicorn)" as API
+    component "Redirect" as Redirect
+    component "Country Worker" as Worker
 }
 
-database "PostgreSQL\nNeon Recommended\n(Pending Confirmation)" as DB
-
-cloud "Upstash QStash\n(Proposed)" as QStash
-
-node "Analytics Worker\n(Member 3 - Planned)" as Worker {
-    component "Signature Verification" as Verify
-    component "Idempotent Click Processing" as Process
-    component "User-Agent Parsing\n(user-agents-ng proposed)" as UA
-}
-
-cloud "ipwho.is\n(Geolocation Provider Proposed)" as Geo
-
-cloud "GitHub Repository" as GitHub {
-    artifact "Source Code" as Source
-}
-
-node "GitHub Actions CI\n(Required - To Verify)" as CI {
-    component "Linting" as Lint
-    component "Automated Tests" as Tests
-    component "Frontend Build" as Build
-}
+database "Neon PostgreSQL\n(Frankfurt)" as DB
+cloud "Upstash QStash (EU)" as QStash
+cloud "ipwho.is" as Geo
+cloud "GitHub Actions" as CI
 
 User --> Browser
-Browser --> FrontendHost : HTTPS
-FrontendHost --> BackendHost : HTTPS / REST / JSON
-
-API --> Auth
-API --> Links
-API --> Analytics
-
-BackendHost --> DB : PostgreSQL / TLS
-
-BackendHost ..> QStash : Publish signed click event
-QStash ..> Worker : HTTPS webhook / retries
-
-Worker --> Verify
-Worker --> Process
-Worker --> UA
-
-Process ..> DB : Persist Click records
-Worker ..> Geo : HTTPS / short timeout
-
-GitHub --> CI : Push / Pull Request
-
-CI ..> FrontendHost : Build / deployment integration TBD
-CI ..> BackendHost : Backend validation / deployment TBD
-
-note bottom of FrontendHost
-  React + Vite.
-  Local development uses port 5173.
-end note
-
-note bottom of BackendHost
-  Django + DRF.
-  Local development uses port 8000.
-end note
-
-note bottom of DB
-  SQLite is currently used
-  for local development.
-  PostgreSQL is the production target.
-end note
-
-note bottom of QStash
-  Proposed asynchronous architecture.
-  Not yet integrated in the current backend.
-end note
-
-note bottom of CI
-  Deployment and CI workflows
-  must be verified before claiming
-  that this architecture is live.
-end note
+Browser ..> Front : HTTPS (planned)
+React ..> API : HTTPS / JSON (planned)
+Browser --> Redirect : HTTPS short link
+API --> DB : TLS
+Redirect --> DB : record click
+Redirect ..> QStash : publish click ID and IP
+QStash ..> Worker : signed HTTPS request
+Worker --> Geo : HTTPS
+Worker --> DB : set country
+CI ..> Render : tests; deploy hook if configured
 
 @enduml
